@@ -10,7 +10,7 @@ export const LANGS = [
 export const T = {
   pt: {
     navProjects: 'Projetos', navAbout: 'Sobre', navSkills: 'Habilidades', navExperience: 'Experiência', navContact: 'Contato',
-    heroKicker: 'LUÍS AUGUSTO', heroTitle: 'PORTFOLIO', heroTitle2: 'CRIATIVO',
+    heroKicker: 'LUÍS AUGUSTO', sealYear: '', heroTitle: 'PORTFOLIO', heroTitle2: 'CRIATIVO',
     heroRole: 'Designer, videomaker e publicitário',
     heroSub: 'Comunicação política e institucional, design gráfico, vídeo e sites — com identidade, estratégia e aquele toque que faz parar o scroll.',
     heroCta: 'Ver projetos', heroCta2: 'Vamos trabalhar juntos',
@@ -40,7 +40,7 @@ export const T = {
   },
   en: {
     navProjects: 'Projects', navAbout: 'About', navSkills: 'Skills', navExperience: 'Experience', navContact: 'Contact',
-    heroKicker: 'LUÍS AUGUSTO', heroTitle: 'CREATIVE', heroTitle2: 'PORTFOLIO',
+    heroKicker: 'LUÍS AUGUSTO', sealYear: '', heroTitle: 'CREATIVE', heroTitle2: 'PORTFOLIO',
     heroRole: 'Designer, videomaker and advertiser',
     heroSub: 'Political and institutional communication, graphic design, video and websites — with identity, strategy and that touch that stops the scroll.',
     heroCta: 'See projects', heroCta2: "Let's work together",
@@ -70,7 +70,7 @@ export const T = {
   },
   es: {
     navProjects: 'Proyectos', navAbout: 'Sobre mí', navSkills: 'Habilidades', navExperience: 'Experiencia', navContact: 'Contacto',
-    heroKicker: 'LUÍS AUGUSTO', heroTitle: 'PORTFOLIO', heroTitle2: 'CREATIVO',
+    heroKicker: 'LUÍS AUGUSTO', sealYear: '', heroTitle: 'PORTFOLIO', heroTitle2: 'CREATIVO',
     heroRole: 'Diseñador, videomaker y publicista',
     heroSub: 'Comunicación política e institucional, diseño gráfico, video y sitios web — con identidad, estrategia y ese toque que detiene el scroll.',
     heroCta: 'Ver proyectos', heroCta2: 'Trabajemos juntos',
@@ -100,7 +100,7 @@ export const T = {
   },
   fr: {
     navProjects: 'Projets', navAbout: 'À propos', navSkills: 'Compétences', navExperience: 'Expérience', navContact: 'Contact',
-    heroKicker: 'LUÍS AUGUSTO', heroTitle: 'PORTFOLIO', heroTitle2: 'CRÉATIF',
+    heroKicker: 'LUÍS AUGUSTO', sealYear: '', heroTitle: 'PORTFOLIO', heroTitle2: 'CRÉATIF',
     heroRole: 'Designer, vidéaste et publicitaire',
     heroSub: 'Communication politique et institutionnelle, design graphique, vidéo et sites web — avec identité, stratégie et cette touche qui arrête le scroll.',
     heroCta: 'Voir les projets', heroCta2: 'Travaillons ensemble',

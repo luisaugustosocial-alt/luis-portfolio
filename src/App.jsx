@@ -201,7 +201,8 @@ export default function App({ editor = null }) {
         <section className="hero">
           <span className="corner tl">CREATIVE<br />PORTFOLIO</span>
           <span className="corner tr">LUÍS<br />AUGUSTO</span>
-          <span className="seal">2026</span>
+          <Editable className="seal" value={(t.sealYear || '').trim() || String(new Date().getFullYear())}
+            onCommit={editing ? (v) => editor.onText('sealYear', v === String(new Date().getFullYear()) ? '' : v) : undefined} />
           <Editable as="p" className="kicker reveal" value={t.heroKicker} onCommit={onText('heroKicker')} />
           <h1 className="hero-title reveal"><Title k="heroTitle" /><Title k="heroTitle2" className="outline" /></h1>
           <Editable as="p" className="role reveal" value={t.heroRole} onCommit={onText('heroRole')} />

@@ -191,6 +191,7 @@ export default function Admin() {
     ['exp2Title', 'Experiência 2 — título'], ['exp2Period', 'Experiência 2 — período'], ['exp2Text', 'Experiência 2 — texto'],
     ['estimateText', 'Estimativa — texto'], ['contactText', 'Contato — texto'], ['footer', 'Rodapé'],
     ['marqueeText', 'Faixa azul que passa — itens separados por vírgula'],
+    ['sealYear', 'Capa — selo do ano (vazio = ano atual automático)'],
   ];
 
   const saveTexts = async (e) => {
