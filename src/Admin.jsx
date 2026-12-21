@@ -14,6 +14,7 @@ export default function Admin() {
   const [user, setUser] = useState(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [projects, setProjects] = useState([]);
   const [form, setForm] = useState(emptyProject());
@@ -153,7 +154,19 @@ export default function Admin() {
         <p>Entre com a conta cadastrada no Firebase.</p>
         <form onSubmit={login} className="admin-form">
           <label>E-mail<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" /></label>
-          <label>Senha<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" /></label>
+          <label>Senha
+            <span className="password-field">
+              <input type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
+              <button type="button" className="eye-btn" onClick={() => setShowPassword((s) => !s)}
+                aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'} aria-pressed={showPassword}>
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                  <circle cx="12" cy="12" r="3" />
+                  {!showPassword && <line x1="3" y1="3" x2="21" y2="21" />}
+                </svg>
+              </button>
+            </span>
+          </label>
           {error && <p className="admin-error">{error}</p>}
           <button className="btn" disabled={busy}>{busy ? 'Entrando…' : 'Entrar'}</button>
         </form>
