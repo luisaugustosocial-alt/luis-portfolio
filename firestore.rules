@@ -1,0 +1,35 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    match /users/{userId} {
+      allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
+      allow create: if (signedIn() && request.auth.uid == userId &&
+          (!('role' in request.resource.data) || request.resource.data.role == 'user'))
+        || isAdmin();
+      allow update: if (signedIn() && request.auth.uid == userId &&
+          (!('role' in request.resource.data) ||
+            request.resource.data.role == resource.data.get('role', null)))
+        || isAdmin();
+      allow delete: if isAdmin();
+    }
+    // Projetos do portfólio: leitura pública, escrita só de admin.
+    match /projects/{projectId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+    // Textos principais do site: leitura pública, escrita só de admin.
+    match /settings/{settingId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
