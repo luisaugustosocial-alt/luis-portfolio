@@ -56,7 +56,22 @@ function Magnetic({ children, href, className = '', external = false }) {
   return <a ref={ref} href={href} className={`btn ${className}`} onMouseMove={onMove} onMouseLeave={onLeave} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{children}</a>;
 }
 
-export default function App() {
+// Texto editável no lugar (modo editor visual do /admin): clica, escreve, sai do campo.
+export function Editable({ value, onCommit, className = '', as: Tag = 'span', multiline = false, style }) {
+  if (!onCommit) return <Tag className={className} style={style}>{value}</Tag>;
+  return (
+    <Tag
+      className={`editable ${className}`} style={style} contentEditable suppressContentEditableWarning spellCheck={false}
+      title="Clique para editar"
+      onBlur={(e) => onCommit(e.currentTarget.textContent.replace(/\s+/g, ' ').trim())}
+      onKeyDown={(e) => { if (e.key === 'Enter' && !multiline) { e.preventDefault(); e.currentTarget.blur(); } }}
+      onPaste={(e) => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); }}
+    >{value}</Tag>
+  );
+}
+
+export default function App({ editor = null }) {
+  const editing = !!editor;
   const [lang, setLang] = useState(() => localStorage.getItem('luis-portfolio-lang') || 'pt');
   const [langOpen, setLangOpen] = useState(false);
   const [projects, setProjects] = useState(DEFAULT_PROJECTS);
@@ -66,13 +81,19 @@ export default function App() {
   const [estPhone, setEstPhone] = useState('');
   const [estNotes, setEstNotes] = useState('');
   const [estError, setEstError] = useState('');
-  const t = { ...T[lang], ...(texts[lang] || {}) };
+  const effLang = editing ? 'pt' : lang;
+  const t = editing ? { ...T.pt, ...editor.textsPt } : { ...T[lang], ...(texts[lang] || {}) };
+  const onText = (key) => (editing ? (v) => editor.onText(key, v) : undefined);
+  const Title = ({ k, className = '' }) => (editing
+    ? <Editable value={t[k]} onCommit={onText(k)} className={`chunky ${className}`} />
+    : <Chunky text={t[k]} className={className} />);
   const marqueeItems = (typeof t.marqueeText === 'string' && t.marqueeText.trim()
     ? t.marqueeText.split(',').map((m) => m.trim()).filter(Boolean)
     : t.marquee);
   useReveal([lang, projects]);
   // Conteúdo público: sem selecionar/copiar (formulários e admin normais).
   useEffect(() => {
+    if (editing) return undefined;
     const isField = (t) => t && t.closest && t.closest('input, textarea, select, [contenteditable]');
     const block = (e) => { if (!isField(e.target)) e.preventDefault(); };
     document.addEventListener('copy', block);
@@ -109,10 +130,12 @@ export default function App() {
     return () => { alive = false; };
   }, []);
 
-  const pick = (field) => (typeof field === 'string' ? field : field?.[lang] || field?.pt || '');
+  const pick = (field) => (typeof field === 'string' ? field : field?.[effLang] || field?.pt || '');
   const money = (v) => new Intl.NumberFormat(lang === 'pt' ? 'pt-BR' : lang, { style: 'currency', currency: 'BRL' }).format(Number(v || 0));
-  const services = Array.isArray(texts.services) && texts.services.length ? texts.services : ESTIMATE_SERVICES;
-  const apps = Array.isArray(texts.apps) && texts.apps.length ? texts.apps : APPS;
+  const services = editing ? editor.services : (Array.isArray(texts.services) && texts.services.length ? texts.services : ESTIMATE_SERVICES);
+  const apps = editing ? editor.apps : (Array.isArray(texts.apps) && texts.apps.length ? texts.apps : APPS);
+  const shownProjects = editing ? (editor.projects.length ? editor.projects : DEFAULT_PROJECTS) : projects;
+  const realProjects = !editing || editor.projects.length > 0;
   const estChosen = services.filter((sv) => estSelected.includes(sv.id));
   const estTotal = estChosen.reduce((sum, sv) => sum + sv.price, 0);
   const toggleService = (id) => setEstSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
@@ -132,16 +155,17 @@ export default function App() {
   };
 
   return (
-    <div className="page">
+    <div className={`page ${editing ? 'editing' : ''}`} onClickCapture={editing ? (e) => { if (e.target.closest('a')) e.preventDefault(); } : undefined}>
       <header className="topbar">
         <a className="brand" href="#top">LUÍS<span>AUGUSTO</span></a>
         <nav className="nav">
-          <a href="#projetos">{t.navProjects}</a>
-          <a href="#sobre">{t.navAbout}</a>
-          <a href="#habilidades">{t.navSkills}</a>
-          <a href="#experiencia">{t.navExperience}</a>
-          <a href="#contato">{t.navContact}</a>
+          <a href="#projetos"><Editable value={t.navProjects} onCommit={onText('navProjects')} /></a>
+          <a href="#sobre"><Editable value={t.navAbout} onCommit={onText('navAbout')} /></a>
+          <a href="#habilidades"><Editable value={t.navSkills} onCommit={onText('navSkills')} /></a>
+          <a href="#experiencia"><Editable value={t.navExperience} onCommit={onText('navExperience')} /></a>
+          <a href="#contato"><Editable value={t.navContact} onCommit={onText('navContact')} /></a>
         </nav>
+        {editing ? <span className="edit-lang-badge">Editando em português · tradução automática ao salvar</span> : (
         <div className="lang">
           <button type="button" className="lang-btn" onClick={() => setLangOpen((v) => !v)} aria-haspopup="listbox" aria-expanded={langOpen}>
             🌐 {LANGS.find((l) => l.code === lang)?.label} ▾
@@ -157,7 +181,7 @@ export default function App() {
               ))}
             </ul>
           )}
-        </div>
+        </div>)}
       </header>
 
       <main id="top">
@@ -165,13 +189,13 @@ export default function App() {
           <span className="corner tl">CREATIVE<br />PORTFOLIO</span>
           <span className="corner tr">LUÍS<br />AUGUSTO</span>
           <span className="seal">2026</span>
-          <p className="kicker reveal">{t.heroKicker}</p>
-          <h1 className="hero-title reveal"><Chunky text={t.heroTitle} /><Chunky text={t.heroTitle2} className="outline" /></h1>
-          <p className="role reveal">{t.heroRole}</p>
-          <p className="sub reveal">{t.heroSub}</p>
+          <Editable as="p" className="kicker reveal" value={t.heroKicker} onCommit={onText('heroKicker')} />
+          <h1 className="hero-title reveal"><Title k="heroTitle" /><Title k="heroTitle2" className="outline" /></h1>
+          <Editable as="p" className="role reveal" value={t.heroRole} onCommit={onText('heroRole')} />
+          <Editable as="p" className="sub reveal" multiline value={t.heroSub} onCommit={onText('heroSub')} />
           <div className="hero-ctas reveal">
-            <Magnetic href="#projetos">{t.heroCta} ↓</Magnetic>
-            <Magnetic href="#contato" className="ghost">{t.heroCta2}</Magnetic>
+            <Magnetic href="#projetos"><Editable value={t.heroCta} onCommit={onText('heroCta')} /> ↓</Magnetic>
+            <Magnetic href="#contato" className="ghost"><Editable value={t.heroCta2} onCommit={onText('heroCta2')} /></Magnetic>
           </div>
           <div className="hero-polaroids" aria-hidden="true">
             <figure className="polaroid p1"><img src={IMG_UFOB} alt="" /></figure>
@@ -187,28 +211,54 @@ export default function App() {
           <div className="marquee-track">
             {[0, 1].map((half) => (
               <span key={half} className="marquee-half">
-                {[0, 1, 2, 3].map((rep) => marqueeItems.map((m, i) => (
-                  <span key={`${rep}-${i}`} className="marquee-item">{m} ✦ </span>
+                {(editing ? [0] : [0, 1, 2, 3]).map((rep) => marqueeItems.map((m, i) => (
+                  <span key={`${rep}-${i}`} className="marquee-item">
+                    {editing
+                      ? <Editable value={m} onCommit={(v) => editor.onMarqueeItem(i, v)} />
+                      : m} ✦{' '}
+                  </span>
                 )))}
               </span>
             ))}
           </div>
         </div>
+        {editing && (
+          <div className="edit-add-row">
+            <button type="button" className="edit-add-btn" onClick={editor.onAddMarqueeItem}>+ Adicionar item à faixa azul</button>
+            <span className="edit-hint">Clique num item da faixa para editar · apague o texto para remover</span>
+          </div>
+        )}
 
         <section id="projetos" className="section">
-          <p className="eyebrow reveal">{t.projectsSub}</p>
-          <h2 className="section-title reveal"><Chunky text={t.projectsTitle} /></h2>
+          <Editable as="p" className="eyebrow reveal" value={t.projectsSub} onCommit={onText('projectsSub')} />
+          <h2 className="section-title reveal"><Title k="projectsTitle" /></h2>
+          {editing && (
+            <div className="edit-add-row left">
+              <button type="button" className="edit-add-btn big" onClick={editor.onNewProject}>+ Novo projeto</button>
+              {!realProjects && <button type="button" className="edit-add-btn" onClick={editor.onSeedDefaults}>Importar os 4 projetos padrão</button>}
+              {!realProjects && <span className="edit-hint">Estes são os projetos padrão — importe para poder editá-los aqui.</span>}
+            </div>
+          )}
           <div className="projects">
-            {projects.map((p, i) => (
+            {shownProjects.map((p, i) => (
               <article key={p.id} className={`project reveal ${i % 2 ? 'flip' : ''}`}>
                 <figure className="polaroid big">
                   <img src={p.image} alt={pick(p.title)} loading="lazy" />
                   <figcaption>{t.projectLabel} {String(i + 1).padStart(2, '0')}</figcaption>
                 </figure>
                 <div className="project-info">
-                  <span className="chip">{pick(p.category)}</span>
-                  <h3>{pick(p.title)}</h3>
-                  <p>{pick(p.description)}</p>
+                  <Editable as="span" className="chip" value={pick(p.category)} onCommit={editing && realProjects ? (v) => editor.onProjectField(p.id, 'category', v) : undefined} />
+                  <Editable as="h3" value={pick(p.title)} onCommit={editing && realProjects ? (v) => editor.onProjectField(p.id, 'title', v) : undefined} />
+                  <Editable as="p" multiline value={pick(p.description)} onCommit={editing && realProjects ? (v) => editor.onProjectField(p.id, 'description', v) : undefined} />
+                  {editing && realProjects && (
+                    <div className="edit-card-actions">
+                      <button type="button" onClick={() => editor.onEditProject(p)}>Editar no pop-up</button>
+                      <label className="edit-file-btn">Trocar imagem
+                        <input type="file" accept="image/*" onChange={(e) => editor.onProjectImage(p, e.target.files[0])} />
+                      </label>
+                      <button type="button" className="danger" onClick={() => editor.onDeleteProject(p)}>Excluir</button>
+                    </div>
+                  )}
                 </div>
               </article>
             ))}
@@ -218,41 +268,53 @@ export default function App() {
         <section id="sobre" className="section split">
           <figure className="polaroid reveal"><img src={IMG_MESA} alt="Mesa de trabalho de Luís" loading="lazy" /><figcaption>@luis.artsz</figcaption></figure>
           <div>
-            <h2 className="section-title reveal"><Chunky text={t.aboutTitle} /></h2>
-            <p className="lead reveal">{t.aboutText}</p>
+            <h2 className="section-title reveal"><Title k="aboutTitle" /></h2>
+            <Editable as="p" className="lead reveal" multiline value={t.aboutText} onCommit={onText('aboutText')} />
           </div>
         </section>
 
         <section className="section split flip">
           <div>
-            <h2 className="section-title reveal"><Chunky text={t.educationTitle} /></h2>
-            <h3 className="school reveal">{t.educationSchool}</h3>
-            <p className="lead reveal">{t.educationText}</p>
+            <h2 className="section-title reveal"><Title k="educationTitle" /></h2>
+            <Editable as="h3" className="school reveal" value={t.educationSchool} onCommit={onText('educationSchool')} />
+            <Editable as="p" className="lead reveal" multiline value={t.educationText} onCommit={onText('educationText')} />
           </div>
           <figure className="polaroid reveal"><img src={IMG_UFOB} alt="UFOB" loading="lazy" /><figcaption>UFOB · Santa Maria da Vitória</figcaption></figure>
         </section>
 
         <section id="habilidades" className="section">
-          <h2 className="section-title reveal"><Chunky text={t.skillsTitle} /></h2>
+          <h2 className="section-title reveal"><Title k="skillsTitle" /></h2>
           <div className="cards">
-            {[[t.skill1Title, t.skill1Text], [t.skill2Title, t.skill2Text], [t.skill3Title, t.skill3Text]].map(([title, text], i) => (
-              <article key={title} className="card reveal" style={{ '--tilt': `${(i - 1) * 1.2}deg` }}>
+            {[1, 2, 3].map((n, i) => (
+              <article key={n} className="card reveal" style={{ '--tilt': `${(i - 1) * 1.2}deg` }}>
                 <span className="card-num">{String(i + 1).padStart(2, '0')}</span>
-                <h3>{title}</h3><p>{text}</p>
+                <Editable as="h3" value={t[`skill${n}Title`]} onCommit={onText(`skill${n}Title`)} />
+                <Editable as="p" multiline value={t[`skill${n}Text`]} onCommit={onText(`skill${n}Text`)} />
               </article>
             ))}
           </div>
-          <p className="apps-label reveal">{t.appsTitle}</p>
-          <div className="apps reveal">{apps.map((a) => <span key={a} className="chip app">{a}</span>)}</div>
+          <Editable as="p" className="apps-label reveal" value={t.appsTitle} onCommit={onText('appsTitle')} />
+          <div className="apps reveal">
+            {apps.map((a, i) => (editing ? (
+              <span key={`${a}-${i}`} className="chip app edit-chip">
+                <Editable value={a} onCommit={(v) => editor.onApp(i, v)} />
+                <button type="button" aria-label={`Remover ${a}`} onClick={() => editor.onApp(i, '')}>×</button>
+              </span>
+            ) : <span key={a} className="chip app">{a}</span>))}
+            {editing && <button type="button" className="edit-add-btn" onClick={editor.onAddApp}>+ Adicionar app</button>}
+          </div>
         </section>
 
         <section id="experiencia" className="section">
-          <h2 className="section-title reveal"><Chunky text={t.experienceTitle} /></h2>
+          <h2 className="section-title reveal"><Title k="experienceTitle" /></h2>
           <div className="timeline">
-            {[[t.exp1Title, t.exp1Period, t.exp1Text], [t.exp2Title, t.exp2Period, t.exp2Text]].map(([title, period, text]) => (
-              <article key={title} className="exp reveal">
+            {[1, 2].map((n) => (
+              <article key={n} className="exp reveal">
                 <span className="dot" />
-                <div><h3>{title} <em>{period}</em></h3><p>{text}</p></div>
+                <div>
+                  <h3><Editable value={t[`exp${n}Title`]} onCommit={onText(`exp${n}Title`)} /> <em><Editable value={t[`exp${n}Period`]} onCommit={onText(`exp${n}Period`)} /></em></h3>
+                  <Editable as="p" multiline value={t[`exp${n}Text`]} onCommit={onText(`exp${n}Text`)} />
+                </div>
               </article>
             ))}
           </div>
@@ -260,13 +322,29 @@ export default function App() {
 
 
         <section id="estimativa" className="section">
-          <p className="eyebrow reveal">{t.estimateSub}</p>
-          <h2 className="section-title reveal"><Chunky text={t.estimateTitle} /></h2>
-          <p className="lead reveal">{t.estimateText}</p>
+          <Editable as="p" className="eyebrow reveal" value={t.estimateSub} onCommit={onText('estimateSub')} />
+          <h2 className="section-title reveal"><Title k="estimateTitle" /></h2>
+          <Editable as="p" className="lead reveal" multiline value={t.estimateText} onCommit={onText('estimateText')} />
           <form className="estimate reveal" onSubmit={sendEstimate}>
             <div className="estimate-services">
               {services.map((sv) => {
                 const active = estSelected.includes(sv.id);
+                if (editing) {
+                  return (
+                    <div key={sv.id} className="estimate-card edit-service">
+                      <span className="estimate-info">
+                        <Editable as="b" value={sv.name} onCommit={(v) => editor.onServiceField(sv.id, 'name', v)} />
+                        <Editable as="small" multiline value={sv.description} onCommit={(v) => editor.onServiceField(sv.id, 'description', v)} />
+                      </span>
+                      <span className="estimate-price">
+                        <small>valor (R$)</small>
+                        <input type="number" min="0" step="1" value={sv.price} aria-label="Valor do serviço"
+                          onChange={(e) => editor.onServiceField(sv.id, 'price', e.target.value)} />
+                      </span>
+                      <button type="button" className="edit-remove" aria-label="Excluir serviço" onClick={() => editor.onDeleteService(sv)}>×</button>
+                    </div>
+                  );
+                }
                 return (
                   <button type="button" key={sv.id} className={`estimate-card ${active ? 'active' : ''}`} onClick={() => toggleService(sv.id)} aria-pressed={active}>
                     <span className="estimate-check">{active ? '✓' : '+'}</span>
@@ -275,6 +353,7 @@ export default function App() {
                   </button>
                 );
               })}
+              {editing && <button type="button" className="edit-add-btn big" onClick={editor.onAddService}>+ Adicionar serviço</button>}
             </div>
             <div className="estimate-fields">
               <label>{t.estimateName}<input value={estName} onChange={(e) => setEstName(e.target.value)} autoComplete="name" /></label>
@@ -290,10 +369,10 @@ export default function App() {
         </section>
 
         <section id="contato" className="section contact">
-          <h2 className="section-title center reveal"><Chunky text={t.contactTitle} /></h2>
-          <p className="lead center reveal">{t.contactText}</p>
+          <h2 className="section-title center reveal"><Title k="contactTitle" /></h2>
+          <Editable as="p" className="lead center reveal" multiline value={t.contactText} onCommit={onText('contactText')} />
           <div className="hero-ctas center reveal">
-            <Magnetic href="https://wa.me/5577998674715">{t.contactWhats}</Magnetic>
+            <Magnetic href="https://wa.me/5577998674715"><Editable value={t.contactWhats} onCommit={onText('contactWhats')} /></Magnetic>
             <Magnetic href="https://instagram.com/luis.artsz" className="ghost">@luis.artsz</Magnetic>
           </div>
           <p className="contact-line reveal">+55 77 99867-4715 · @luis.artsz</p>
@@ -302,7 +381,7 @@ export default function App() {
 
       <footer className="footer">
         <span>CREATIVE PORTFOLIO</span>
-        <span>{t.footer}</span>
+        <Editable value={t.footer} onCommit={onText('footer')} />
         <a href="/admin">Admin</a>
       </footer>
     </div>

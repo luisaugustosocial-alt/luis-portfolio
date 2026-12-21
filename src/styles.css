@@ -279,3 +279,103 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 input,textarea,select,[contenteditable],.admin-page{-webkit-user-select:text;user-select:text}
 img{-webkit-user-drag:none}
 .admin-hint{background:#e8f0fe;color:var(--blue);border-radius:14px;padding:12px 16px;font-weight:600;margin:0}
+
+/* ---------- editor visual (/admin) ---------- */
+.editor-shell{padding-top:0}
+.editor-toolbar{
+  position:sticky;top:0;z-index:200;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  background:var(--blue);color:#fff;padding:10px clamp(12px,3vw,28px);
+  box-shadow:0 6px 22px rgba(0,58,135,.35);
+}
+.editor-toolbar b{font-family:'Bagel Fat One',cursive;font-weight:400;font-size:19px}
+.editor-toolbar-hint{font-size:13.5px;opacity:.92}
+.editor-save{margin-left:auto;background:#fff;color:var(--blue);border-color:#fff;box-shadow:0 5px 0 rgba(0,0,0,.28);padding:10px 20px}
+.editor-save:hover{box-shadow:0 8px 0 rgba(0,0,0,.28)}
+.editor-save:active{box-shadow:0 2px 0 rgba(0,0,0,.28)}
+.editor-tool-btn{
+  font:inherit;font-weight:700;font-size:14px;color:#fff;background:transparent;cursor:pointer;
+  border:2px solid rgba(255,255,255,.75);border-radius:999px;padding:8px 15px;text-decoration:none;
+}
+.editor-tool-btn:hover{background:rgba(255,255,255,.18)}
+.editor-toast-wrap{max-width:860px;margin:14px auto 0;padding:0 16px}
+.editor-toast-wrap .admin-ok,.editor-toast-wrap .admin-error{margin-top:0}
+.edit-lang-badge{margin-left:auto;font-weight:700;font-size:13px;background:rgba(0,74,173,.1);border:2px dashed rgba(0,74,173,.45);border-radius:999px;padding:7px 14px;text-align:center}
+.page.editing .topbar{top:57px}
+.page.editing .reveal{opacity:1!important;transform:none!important}
+.page.editing{-webkit-user-select:text;user-select:text}
+.editable{border-radius:8px;outline:2px dashed transparent;outline-offset:3px;transition:outline-color .15s,background .15s;cursor:text;min-width:24px}
+.editable:hover{outline-color:rgba(0,74,173,.55);background:rgba(0,74,173,.06)}
+.editable:focus{outline:2.5px solid var(--blue);background:rgba(255,255,255,.75)}
+.marquee .editable:hover{outline-color:rgba(255,255,255,.8);background:rgba(255,255,255,.16)}
+.marquee .editable:focus{outline-color:#fff;background:rgba(255,255,255,.22)}
+.page.editing .marquee{transform:none}
+.page.editing .marquee-track{animation:none;flex-wrap:wrap;width:auto;white-space:normal;row-gap:6px}
+.page.editing .marquee-half{flex-wrap:wrap}
+.page.editing .marquee-half + .marquee-half{display:none}
+.edit-add-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;padding:16px 18px 4px}
+.edit-add-row.left{justify-content:flex-start;padding:0 0 30px}
+.edit-add-btn{
+  font:inherit;font-weight:800;font-size:14.5px;color:var(--blue);background:#fff;cursor:pointer;
+  border:2.5px dashed var(--blue);border-radius:999px;padding:10px 20px;
+  transition:transform .18s cubic-bezier(.2,.9,.3,1.6),background .15s,color .15s;
+}
+.edit-add-btn:hover{background:var(--blue);color:#fff;transform:scale(1.05) rotate(-1deg)}
+.edit-add-btn.big{font-size:16px;padding:13px 26px;border-style:solid;box-shadow:0 6px 0 rgba(0,74,173,.85)}
+.edit-hint{font-size:13.5px;font-weight:600;color:var(--ink);opacity:.8}
+.edit-card-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
+.edit-card-actions button,.edit-file-btn{
+  font:inherit;font-weight:700;font-size:13.5px;color:var(--blue);background:#fff;cursor:pointer;
+  border:2px solid var(--blue);border-radius:999px;padding:8px 15px;
+}
+.edit-card-actions button:hover,.edit-file-btn:hover{background:var(--blue);color:#fff}
+.edit-card-actions .danger{border-color:#c0392b;color:#c0392b}
+.edit-card-actions .danger:hover{background:#c0392b;color:#fff}
+.edit-file-btn input{display:none}
+.edit-chip{display:inline-flex;align-items:center;gap:7px}
+.edit-chip button{
+  font:inherit;font-weight:800;line-height:1;width:21px;height:21px;border-radius:50%;cursor:pointer;
+  border:2px solid var(--blue);background:#fff;color:var(--blue);padding:0;
+}
+.edit-chip button:hover{background:#c0392b;border-color:#c0392b;color:#fff}
+.estimate-card.edit-service{cursor:default;position:relative}
+.estimate-card.edit-service:hover{transform:none}
+.edit-service .estimate-price input{
+  font:inherit;font-weight:800;font-size:16px;width:104px;text-align:right;color:var(--blue);
+  border:2px solid rgba(0,74,173,.4);border-radius:11px;padding:7px 9px;background:#fff;
+}
+.edit-remove{
+  flex:0 0 auto;font:inherit;font-weight:800;font-size:17px;line-height:1;width:32px;height:32px;
+  border-radius:50%;cursor:pointer;border:2px solid #c0392b;background:#fff;color:#c0392b;padding:0;
+}
+.edit-remove:hover{background:#c0392b;color:#fff}
+
+/* pop-up de projeto */
+.modal-overlay{
+  position:fixed;inset:0;z-index:300;background:rgba(4,32,74,.55);backdrop-filter:blur(3px);
+  display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:22px 14px 40px;
+  animation:pop .22s cubic-bezier(.2,.9,.3,1.3);
+}
+.modal-card{
+  background:var(--paper);border:3px solid var(--blue);border-radius:26px;width:100%;max-width:560px;
+  padding:24px clamp(18px,4vw,30px) 28px;box-shadow:0 24px 60px rgba(0,40,100,.4);
+}
+.modal-head{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.modal-head h2{font-family:'Bagel Fat One',cursive;font-weight:400;font-size:29px}
+.modal-close{
+  font:inherit;font-size:24px;font-weight:800;line-height:1;width:42px;height:42px;border-radius:50%;
+  border:2.5px solid var(--blue);background:#fff;color:var(--blue);cursor:pointer;flex:0 0 auto;
+}
+.modal-close:hover{background:var(--blue);color:#fff}
+@media (max-width:760px){
+  .editor-toolbar{gap:8px;padding:9px 12px}
+  .editor-toolbar-hint{display:none}
+  .editor-save{margin-left:0;flex:1 1 auto;text-align:center}
+  .page.editing .topbar{top:0;position:static}
+  .edit-lang-badge{font-size:11.5px;padding:6px 10px}
+  .modal-overlay{padding:10px 8px 26px}
+  .modal-card{border-radius:20px}
+  .edit-service .estimate-price input{width:88px}
+}
+.page.editing .marquee-half{flex-shrink:1;min-width:0;max-width:100%}
+.page.editing .marquee-item{white-space:normal}
+.page.editing .marquee{padding-left:18px;padding-right:18px}

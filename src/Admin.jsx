@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 let auth, db, firebaseReady = false;
 const fbReady = import('./firebase.js').then((m) => { auth = m.auth; db = m.db; firebaseReady = m.firebaseReady; });
 import { DEFAULT_PROJECTS, T, APPS, ESTIMATE_SERVICES } from './i18n.js';
+import App from './App.jsx';
 
 // Tradução automática a partir do português (endpoint gratuito, sem chave).
 // Se falhar, devolve o texto em português e marca a falha.
@@ -49,6 +50,10 @@ export default function Admin() {
   const [services, setServices] = useState(() => ESTIMATE_SERVICES.map((sv) => ({ id: sv.id, price: sv.price, name: sv.name.pt, description: sv.description.pt })));
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [view, setView] = useState('visual'); // 'visual' (editor clicando no site) | 'classic'
+  const [projectModal, setProjectModal] = useState(false);
+  const [dirtyProjects, setDirtyProjects] = useState(() => new Set());
+  const [dirty, setDirty] = useState(false);
 
   const [, force] = useState(0);
   useEffect(() => {
@@ -93,8 +98,8 @@ export default function Admin() {
     await signOut(auth);
   };
 
-  const uploadImage = async (file) => {
-    if (!file || !user) return;
+  const uploadImage = async (file, onDone) => {
+    if (!file || !user) return null;
     setBusy(true); setError('');
     try {
       const token = await user.getIdToken();
@@ -112,10 +117,13 @@ export default function Admin() {
       const up = await fetch('https://upload.imagekit.io/api/v1/files/upload', { method: 'POST', body });
       const data = await up.json();
       if (!up.ok || !data.url) throw new Error(data.message || 'Upload falhou.');
-      setForm((f) => ({ ...f, image: data.url }));
+      if (onDone) onDone(data.url); else setForm((f) => ({ ...f, image: data.url }));
       setNotice('Imagem enviada pro ImageKit ✓');
+      setBusy(false);
+      return data.url;
     } catch (err) { setError(err.message); }
     setBusy(false);
+    return null;
   };
 
   const saveProject = async (e) => {
@@ -129,7 +137,7 @@ export default function Admin() {
       const payload = { title: title.out, category: category.out, description: description.out, image: form.image, order: Number(form.order) || 99 };
       if (editingId) await updateDoc(doc(db, 'projects', editingId), payload);
       else await addDoc(collection(db, 'projects'), payload);
-      setForm(emptyProject()); setEditingId(null);
+      setForm(emptyProject()); setEditingId(null); setProjectModal(false);
       await load();
       setNotice(title.allOk && category.allOk && description.allOk
         ? 'Projeto salvo e traduzido automaticamente ✓'
@@ -160,7 +168,17 @@ export default function Admin() {
   };
 
   const TEXT_FIELDS = [
+    ['navProjects', 'Menu — projetos'], ['navAbout', 'Menu — sobre'], ['navSkills', 'Menu — habilidades'],
+    ['navExperience', 'Menu — experiência'], ['navContact', 'Menu — contato'],
+    ['heroKicker', 'Capa — nome pequeno'], ['heroTitle', 'Capa — título linha 1'], ['heroTitle2', 'Capa — título linha 2'],
     ['heroRole', 'Capa — cargo'], ['heroSub', 'Capa — subtítulo'],
+    ['heroCta', 'Capa — botão 1'], ['heroCta2', 'Capa — botão 2'],
+    ['projectsSub', 'Projetos — chapéu'], ['projectsTitle', 'Projetos — título'],
+    ['aboutTitle', 'Sobre — título'], ['educationTitle', 'Formação — título'],
+    ['skillsTitle', 'Habilidades — título'], ['appsTitle', 'Apps — título'],
+    ['experienceTitle', 'Experiência — título'],
+    ['estimateSub', 'Estimativa — chapéu'], ['estimateTitle', 'Estimativa — título'],
+    ['contactTitle', 'Contato — título'], ['contactWhats', 'Contato — botão WhatsApp'],
     ['aboutText', 'Sobre — texto'], ['educationSchool', 'Formação — instituição'], ['educationText', 'Formação — texto'],
     ['skill1Title', 'Habilidade 1 — título'], ['skill1Text', 'Habilidade 1 — texto'],
     ['skill2Title', 'Habilidade 2 — título'], ['skill2Text', 'Habilidade 2 — texto'],
@@ -172,7 +190,7 @@ export default function Admin() {
   ];
 
   const saveTexts = async (e) => {
-    e.preventDefault(); setBusy(true); setError(''); setNotice('Traduzindo automaticamente pra inglês, espanhol e francês…');
+    if (e) e.preventDefault(); setBusy(true); setError(''); setNotice('Traduzindo automaticamente pra inglês, espanhol e francês…');
     try {
       const { doc, setDoc } = await import('firebase/firestore');
       const byLang = { pt: {}, en: {}, es: {}, fr: {} };
@@ -198,10 +216,114 @@ export default function Admin() {
       }
       const apps = appsText.split(',').map((a) => a.trim()).filter(Boolean);
       await setDoc(doc(db, 'settings', 'texts'), { ...byLang, apps, services: servicesOut }, { merge: true });
+      setDirty(false);
       setNotice(allOk ? 'Textos e valores salvos e traduzidos automaticamente ✓' : 'Salvo ✓, mas a tradução automática falhou em algum trecho — ficou em português lá. Salve de novo mais tarde pra retraduzir.');
     } catch (err) { setError(err.message); }
     setBusy(false);
   };
+
+  // ---- editor visual: handlers passados pro site ----
+  const setField = (group, lang, value) =>
+    setForm((f) => ({ ...f, [group]: { ...f[group], [lang]: value } }));
+  const markDirty = () => setDirty(true);
+  const editorHandlers = {
+    textsPt,
+    projects,
+    apps: appsText.split(',').map((a) => a.trim()).filter(Boolean),
+    services,
+    onText: (key, value) => { setTextsPt((cur) => ({ ...cur, [key]: value })); markDirty(); },
+    onMarqueeItem: (i, value) => {
+      const items = (textsPt.marqueeText || T.pt.marqueeText).split(',').map((m) => m.trim()).filter(Boolean);
+      if (value) items[i] = value; else items.splice(i, 1);
+      setTextsPt((cur) => ({ ...cur, marqueeText: items.join(', ') })); markDirty();
+    },
+    onAddMarqueeItem: () => {
+      const items = (textsPt.marqueeText || T.pt.marqueeText).split(',').map((m) => m.trim()).filter(Boolean);
+      items.push('NOVO ITEM');
+      setTextsPt((cur) => ({ ...cur, marqueeText: items.join(', ') })); markDirty();
+      setNotice('Item adicionado à faixa azul — clique nele pra escrever o texto e depois salve.');
+    },
+    onApp: (i, value) => {
+      const list = appsText.split(',').map((a) => a.trim()).filter(Boolean);
+      if (value) list[i] = value; else list.splice(i, 1);
+      setAppsText(list.join(', ')); markDirty();
+    },
+    onAddApp: () => { setAppsText((cur) => (cur.trim() ? `${cur.trim()}, Novo app` : 'Novo app')); markDirty(); },
+    onServiceField: (id, field, value) => {
+      setServices((cur) => cur.map((sv) => (sv.id === id ? { ...sv, [field]: value } : sv))); markDirty();
+    },
+    onAddService: () => {
+      setServices((cur) => [...cur, { id: `servico-${Date.now()}`, price: 0, name: 'Novo serviço', description: 'Descreva o serviço aqui.' }]);
+      markDirty(); setNotice('Serviço adicionado — clique no nome, na descrição e no valor pra editar, depois salve.');
+    },
+    onDeleteService: (sv) => {
+      if (!window.confirm(`Excluir o serviço "${sv.name}" da estimativa?`)) return;
+      setServices((cur) => cur.filter((x) => x.id !== sv.id)); markDirty();
+    },
+    onProjectField: (id, field, value) => {
+      setProjects((cur) => cur.map((pr) => (pr.id === id ? { ...pr, [field]: { ...pr[field], pt: value } } : pr)));
+      setDirtyProjects((cur) => new Set(cur).add(id)); markDirty();
+    },
+    onProjectImage: async (pr, file) => {
+      const url = await uploadImage(file, () => {});
+      if (!url) return;
+      setProjects((cur) => cur.map((x) => (x.id === pr.id ? { ...x, image: url } : x)));
+      setDirtyProjects((cur) => new Set(cur).add(pr.id)); markDirty();
+    },
+    onNewProject: () => {
+      setForm({ ...emptyProject(), order: projects.length + 1 }); setEditingId(null); setProjectModal(true);
+    },
+    onEditProject: (pr) => { setForm({ ...emptyProject(), ...pr }); setEditingId(pr.id); setProjectModal(true); },
+    onDeleteProject: removeProject,
+    onSeedDefaults: seedDefaults,
+  };
+
+  const saveAll = async () => {
+    setBusy(true); setError('');
+    try {
+      if (dirtyProjects.size) {
+        const { doc, updateDoc } = await import('firebase/firestore');
+        setNotice('Traduzindo e salvando os projetos editados…');
+        for (const id of dirtyProjects) {
+          const pr = projects.find((x) => x.id === id);
+          if (!pr) continue;
+          const [title, category, description] = await Promise.all([
+            translateAll(pr.title?.pt || ''), translateAll(pr.category?.pt || ''), translateAll(pr.description?.pt || ''),
+          ]);
+          await updateDoc(doc(db, 'projects', id), {
+            title: title.out, category: category.out, description: description.out,
+            image: pr.image || '', order: Number(pr.order) || 99,
+          });
+        }
+        setDirtyProjects(new Set());
+      }
+      await saveTexts();
+      setNotice('Tudo salvo e traduzido automaticamente ✓ Já está no site.');
+    } catch (err) { setError(`Não salvou: ${err.message}`); }
+    setBusy(false);
+  };
+
+  const projectForm = (
+    <form onSubmit={saveProject} className="admin-form">
+      <p className="admin-hint">Preencha só em português — o site traduz automaticamente pra inglês, espanhol e francês ao salvar. Ao salvar, o projeto aparece direto no site.</p>
+      <label>Título<input value={form.title.pt} onChange={(e) => setField('title', 'pt', e.target.value)} required /></label>
+      <label>Categoria<input value={form.category.pt} onChange={(e) => setField('category', 'pt', e.target.value)} /></label>
+      <label>Descrição<textarea value={form.description.pt} onChange={(e) => setField('description', 'pt', e.target.value)} rows={3} /></label>
+      <label>Ordem<input type="number" value={form.order} onChange={(e) => setForm({ ...form, order: e.target.value })} /></label>
+      <label>Imagem (upload pro ImageKit)
+        <span className="file-picker">
+          <span>{form.image ? 'Trocar imagem' : 'Escolher imagem'}</span>
+          <input type="file" accept="image/*" onChange={(e) => uploadImage(e.target.files[0])} />
+        </span>
+      </label>
+      {form.image && <img className="admin-preview" src={form.image} alt="Prévia" />}
+      <label>Ou URL da imagem<input value={form.image} onChange={(e) => setForm({ ...form, image: e.target.value })} /></label>
+      <div className="admin-actions">
+        <button className="btn" disabled={busy}>{busy ? 'Salvando…' : 'Salvar projeto'}</button>
+        <button type="button" className="btn ghost" onClick={() => { setProjectModal(false); setForm(emptyProject()); setEditingId(null); }}>Cancelar</button>
+      </div>
+    </form>
+  );
 
   if (!firebaseReady) {
     return (
@@ -243,14 +365,49 @@ export default function Admin() {
     );
   }
 
-  const setField = (group, lang, value) =>
-    setForm((f) => ({ ...f, [group]: { ...f[group], [lang]: value } }));
+  if (view === 'visual') {
+    return (
+      <div className="editor-shell">
+        <div className="editor-toolbar">
+          <b>✏️ Editor visual</b>
+          <span className="editor-toolbar-hint">Clique em qualquer texto do site para editar</span>
+          <button type="button" className="btn editor-save" onClick={saveAll} disabled={busy}>
+            {busy ? 'Salvando e traduzindo…' : dirty ? 'Salvar alterações ●' : 'Salvar alterações'}
+          </button>
+          <button type="button" className="editor-tool-btn" onClick={editorHandlers.onNewProject}>+ Novo projeto</button>
+          <button type="button" className="editor-tool-btn" onClick={() => setView('classic')}>Admin clássico</button>
+          <a className="editor-tool-btn" href="/">Ver site</a>
+          <button type="button" className="editor-tool-btn" onClick={logout}>Sair</button>
+        </div>
+        {(notice || error) && (
+          <div className="editor-toast-wrap">
+            {notice && <p className="admin-ok">{notice}</p>}
+            {error && <p className="admin-error">{error}</p>}
+          </div>
+        )}
+        <App editor={editorHandlers} />
+        {projectModal && (
+          <div className="modal-overlay" role="dialog" aria-modal="true" aria-label={editingId ? 'Editar projeto' : 'Novo projeto'}
+            onClick={(e) => { if (e.target === e.currentTarget) setProjectModal(false); }}>
+            <div className="modal-card">
+              <div className="modal-head">
+                <h2>{editingId ? 'Editar projeto' : 'Novo projeto'}</h2>
+                <button type="button" className="modal-close" aria-label="Fechar" onClick={() => setProjectModal(false)}>×</button>
+              </div>
+              {projectForm}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="admin-page wide">
       <header className="admin-head">
         <h1>Admin do portfólio</h1>
         <span>{user.email}</span>
+        <button type="button" className="btn" onClick={() => setView('visual')}>✏️ Editor visual</button>
         <button type="button" className="btn ghost" onClick={logout}>Sair</button>
         <a href="/">Ver site</a>
       </header>
@@ -277,25 +434,7 @@ export default function Admin() {
 
       <section className="admin-box">
         <h2>{editingId ? 'Editar projeto' : 'Novo projeto'}</h2>
-        <form onSubmit={saveProject} className="admin-form">
-          <p className="admin-hint">Preencha só em português — o site traduz automaticamente pra inglês, espanhol e francês ao salvar.</p>
-          <label>Título<input value={form.title.pt} onChange={(e) => setField('title', 'pt', e.target.value)} required /></label>
-          <label>Categoria<input value={form.category.pt} onChange={(e) => setField('category', 'pt', e.target.value)} /></label>
-          <label>Descrição<textarea value={form.description.pt} onChange={(e) => setField('description', 'pt', e.target.value)} rows={3} /></label>
-          <label>Ordem<input type="number" value={form.order} onChange={(e) => setForm({ ...form, order: e.target.value })} /></label>
-          <label>Imagem (upload pro ImageKit)
-            <span className="file-picker">
-              <span>{form.image ? 'Trocar imagem' : 'Escolher imagem'}</span>
-              <input type="file" accept="image/*" onChange={(e) => uploadImage(e.target.files[0])} />
-            </span>
-          </label>
-          {form.image && <img className="admin-preview" src={form.image} alt="Prévia" />}
-          <label>Ou URL da imagem<input value={form.image} onChange={(e) => setForm({ ...form, image: e.target.value })} /></label>
-          <div className="admin-actions">
-            <button className="btn" disabled={busy}>{busy ? 'Salvando…' : 'Salvar projeto'}</button>
-            {editingId && <button type="button" className="btn ghost" onClick={() => { setForm(emptyProject()); setEditingId(null); }}>Cancelar edição</button>}
-          </div>
-        </form>
+        {projectForm}
       </section>
 
       <section className="admin-box">
