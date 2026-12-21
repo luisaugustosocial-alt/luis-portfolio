@@ -32,7 +32,8 @@ export const T = {
     exp2Text: 'Atuação em projeto de comunicação institucional durante 2025, contribuindo para a comunicação pública e a divulgação das ações da política de Assistência Social.',
     contactTitle: 'VAMOS TRABALHAR JUNTOS',
     contactText: 'Tem um projeto, uma marca ou um mandato pra comunicar? Me chama no WhatsApp ou no Instagram e a gente conversa.',
-    contactWhats: 'Chamar no WhatsApp', contactSite: 'Site profissional',
+    contactWhats: 'Chamar no WhatsApp', contactSite: 'Monte sua estimativa',
+    estimateTitle: 'MONTE SUA ESTIMATIVA', estimateSub: 'Pré-orçamento', estimateText: 'Selecione os serviços que você precisa, veja a estimativa na hora e finalize pelo WhatsApp.', estimateName: 'Seu nome', estimatePhone: 'Seu WhatsApp', estimateNotes: 'Observações (opcional)', estimateTotal: 'Pré-orçamento estimado', estimateSend: 'Enviar pelo WhatsApp', estimateError: 'Preencha nome, WhatsApp e selecione pelo menos um serviço.', estimateFrom: 'a partir de',
     footer: 'Feito com identidade, café e muito azul.',
     projectLabel: 'Projeto',
   },
@@ -60,7 +61,8 @@ export const T = {
     exp2Text: 'Worked on an institutional communication project during 2025, contributing to public communication and promotion of Social Assistance policy actions.',
     contactTitle: "LET'S WORK TOGETHER",
     contactText: 'Got a project, a brand or a mandate to communicate? Message me on WhatsApp or Instagram and let\'s talk.',
-    contactWhats: 'Message on WhatsApp', contactSite: 'Professional website',
+    contactWhats: 'Message on WhatsApp', contactSite: 'Build your estimate',
+    estimateTitle: 'BUILD YOUR ESTIMATE', estimateSub: 'Pre-quote', estimateText: 'Select the services you need, see the estimate right away and finish on WhatsApp.', estimateName: 'Your name', estimatePhone: 'Your WhatsApp', estimateNotes: 'Notes (optional)', estimateTotal: 'Estimated pre-quote', estimateSend: 'Send on WhatsApp', estimateError: 'Fill in your name, WhatsApp and select at least one service.', estimateFrom: 'from',
     footer: 'Made with identity, coffee and lots of blue.',
     projectLabel: 'Project',
   },
@@ -88,7 +90,8 @@ export const T = {
     exp2Text: 'Participación en un proyecto de comunicación institucional durante 2025, contribuyendo a la comunicación pública y a la difusión de las acciones de la política de Asistencia Social.',
     contactTitle: 'TRABAJEMOS JUNTOS',
     contactText: '¿Tienes un proyecto, una marca o un mandato para comunicar? Escríbeme por WhatsApp o Instagram y hablamos.',
-    contactWhats: 'Escribir por WhatsApp', contactSite: 'Sitio profesional',
+    contactWhats: 'Escribir por WhatsApp', contactSite: 'Arma tu estimación',
+    estimateTitle: 'ARMA TU ESTIMACIÓN', estimateSub: 'Pre-presupuesto', estimateText: 'Selecciona los servicios que necesitas, mira la estimación al instante y finaliza por WhatsApp.', estimateName: 'Tu nombre', estimatePhone: 'Tu WhatsApp', estimateNotes: 'Observaciones (opcional)', estimateTotal: 'Pre-presupuesto estimado', estimateSend: 'Enviar por WhatsApp', estimateError: 'Completa nombre, WhatsApp y selecciona al menos un servicio.', estimateFrom: 'desde',
     footer: 'Hecho con identidad, café y mucho azul.',
     projectLabel: 'Proyecto',
   },
@@ -116,7 +119,8 @@ export const T = {
     exp2Text: "Participation à un projet de communication institutionnelle en 2025, contribuant à la communication publique et à la diffusion des actions de la politique d'Assistance Sociale.",
     contactTitle: 'TRAVAILLONS ENSEMBLE',
     contactText: 'Un projet, une marque ou un mandat à communiquer ? Écris-moi sur WhatsApp ou Instagram et on en parle.',
-    contactWhats: 'Écrire sur WhatsApp', contactSite: 'Site professionnel',
+    contactWhats: 'Écrire sur WhatsApp', contactSite: 'Estime ton projet',
+    estimateTitle: 'ESTIME TON PROJET', estimateSub: 'Pré-devis', estimateText: 'Sélectionne les services dont tu as besoin, vois l’estimation tout de suite et finalise sur WhatsApp.', estimateName: 'Ton nom', estimatePhone: 'Ton WhatsApp', estimateNotes: 'Remarques (optionnel)', estimateTotal: 'Pré-devis estimé', estimateSend: 'Envoyer sur WhatsApp', estimateError: 'Remplis ton nom, WhatsApp et sélectionne au moins un service.', estimateFrom: 'à partir de',
     footer: 'Fait avec identité, café et beaucoup de bleu.',
     projectLabel: 'Projet',
   },
@@ -170,3 +174,22 @@ export const DEFAULT_PROJECTS = [
 ];
 
 export const APPS = ['Canva', 'CapCut', 'Edits', 'Lightroom', 'Instagram', 'TikTok', 'GitHub', 'Vercel'];
+
+// Serviços e valores reais migrados do site Luís Artz (Firestore site/content, lido em 21/12/2026)
+export const ESTIMATE_SERVICES = [
+  { id: 'social', price: 650,
+    name: { pt: 'Social Media', en: 'Social Media', es: 'Social Media', fr: 'Social Media' },
+    description: { pt: 'Planejamento, criação e gestão de conteúdo para redes sociais.', en: 'Planning, creation and management of social media content.', es: 'Planificación, creación y gestión de contenido para redes sociales.', fr: 'Planification, création et gestion de contenu pour les réseaux sociaux.' } },
+  { id: 'design', price: 250,
+    name: { pt: 'Design Gráfico', en: 'Graphic Design', es: 'Diseño Gráfico', fr: 'Design Graphique' },
+    description: { pt: 'Cards, identidades visuais e materiais gráficos.', en: 'Cards, visual identities and graphic materials.', es: 'Cards, identidades visuales y materiales gráficos.', fr: 'Cartes, identités visuelles et supports graphiques.' } },
+  { id: 'site', price: 1000,
+    name: { pt: 'Desenvolvimento de Sites', en: 'Website Development', es: 'Desarrollo de Sitios', fr: 'Développement de Sites' },
+    description: { pt: 'Sites responsivos, portfólios e páginas institucionais.', en: 'Responsive websites, portfolios and institutional pages.', es: 'Sitios responsivos, portafolios y páginas institucionales.', fr: 'Sites responsifs, portfolios et pages institutionnelles.' } },
+  { id: 'landing', price: 700,
+    name: { pt: 'Landing Page', en: 'Landing Page', es: 'Landing Page', fr: 'Landing Page' },
+    description: { pt: 'Páginas para campanhas, serviços e conversão.', en: 'Pages for campaigns, services and conversion.', es: 'Páginas para campañas, servicios y conversión.', fr: 'Pages pour campagnes, services et conversion.' } },
+  { id: 'filmmaker', price: 350,
+    name: { pt: 'Filmmaker', en: 'Filmmaker', es: 'Filmmaker', fr: 'Filmmaker' },
+    description: { pt: 'Gravação de vídeos', en: 'Video recording', es: 'Grabación de videos', fr: 'Tournage de vidéos' } },
+];

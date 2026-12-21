@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { LANGS, T, DEFAULT_PROJECTS, APPS } from './i18n.js';
+import { LANGS, T, DEFAULT_PROJECTS, APPS, ESTIMATE_SERVICES } from './i18n.js';
 import { IMG_UFOB, IMG_MESA, IMG_PROJETO_ENSAIO } from './images.js';
 
 function useReveal(deps = []) {
@@ -61,6 +61,11 @@ export default function App() {
   const [langOpen, setLangOpen] = useState(false);
   const [projects, setProjects] = useState(DEFAULT_PROJECTS);
   const [texts, setTexts] = useState({});
+  const [estSelected, setEstSelected] = useState([]);
+  const [estName, setEstName] = useState('');
+  const [estPhone, setEstPhone] = useState('');
+  const [estNotes, setEstNotes] = useState('');
+  const [estError, setEstError] = useState('');
   const t = { ...T[lang], ...(texts[lang] || {}) };
   useReveal([lang, projects]);
 
@@ -86,6 +91,24 @@ export default function App() {
   }, []);
 
   const pick = (field) => (typeof field === 'string' ? field : field?.[lang] || field?.pt || '');
+  const money = (v) => new Intl.NumberFormat(lang === 'pt' ? 'pt-BR' : lang, { style: 'currency', currency: 'BRL' }).format(Number(v || 0));
+  const estChosen = ESTIMATE_SERVICES.filter((sv) => estSelected.includes(sv.id));
+  const estTotal = estChosen.reduce((sum, sv) => sum + sv.price, 0);
+  const toggleService = (id) => setEstSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  const sendEstimate = (e) => {
+    e.preventDefault();
+    if (!estName.trim() || !estPhone.trim() || estChosen.length === 0) { setEstError(t.estimateError); return; }
+    setEstError('');
+    const msg = [
+      `Olá! Meu nome é ${estName.trim()}.`,
+      'Gostaria de solicitar um orçamento para:',
+      ...estChosen.map((sv) => `• ${pick(sv.name)} — ${money(sv.price)}`),
+      `Pré-orçamento estimado: ${money(estTotal)}`,
+      estNotes.trim() ? `Observações: ${estNotes.trim()}` : '',
+      `Meu WhatsApp: ${estPhone.trim()}`,
+    ].filter(Boolean).join('\n');
+    window.open(`https://wa.me/5577998674715?text=${encodeURIComponent(msg)}`, '_blank');
+  };
 
   return (
     <div className="page">
@@ -210,13 +233,44 @@ export default function App() {
           </div>
         </section>
 
+
+        <section id="estimativa" className="section">
+          <p className="eyebrow reveal">{t.estimateSub}</p>
+          <h2 className="section-title reveal"><Chunky text={t.estimateTitle} /></h2>
+          <p className="lead reveal">{t.estimateText}</p>
+          <form className="estimate reveal" onSubmit={sendEstimate}>
+            <div className="estimate-services">
+              {ESTIMATE_SERVICES.map((sv) => {
+                const active = estSelected.includes(sv.id);
+                return (
+                  <button type="button" key={sv.id} className={`estimate-card ${active ? 'active' : ''}`} onClick={() => toggleService(sv.id)} aria-pressed={active}>
+                    <span className="estimate-check">{active ? '✓' : '+'}</span>
+                    <span className="estimate-info"><b>{pick(sv.name)}</b><small>{pick(sv.description)}</small></span>
+                    <span className="estimate-price"><small>{t.estimateFrom}</small>{money(sv.price)}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="estimate-fields">
+              <label>{t.estimateName}<input value={estName} onChange={(e) => setEstName(e.target.value)} autoComplete="name" /></label>
+              <label>{t.estimatePhone}<input value={estPhone} onChange={(e) => setEstPhone(e.target.value)} inputMode="tel" autoComplete="tel" placeholder="(77) 99999-9999" /></label>
+              <label className="estimate-wide">{t.estimateNotes}<textarea value={estNotes} onChange={(e) => setEstNotes(e.target.value)} rows="3" /></label>
+            </div>
+            {estError && <p className="admin-error">{estError}</p>}
+            <div className="estimate-total">
+              <span>{t.estimateTotal}</span><b>{money(estTotal)}</b>
+            </div>
+            <button type="submit" className="btn estimate-send">{t.estimateSend}</button>
+          </form>
+        </section>
+
         <section id="contato" className="section contact">
           <h2 className="section-title center reveal"><Chunky text={t.contactTitle} /></h2>
           <p className="lead center reveal">{t.contactText}</p>
           <div className="hero-ctas center reveal">
             <Magnetic href="https://wa.me/5577998674715">{t.contactWhats}</Magnetic>
             <Magnetic href="https://instagram.com/luis.artsz" className="ghost">@luis.artsz</Magnetic>
-            <Magnetic href="https://luis-artz-ashen.vercel.app" className="ghost" external>{t.contactSite} ↗</Magnetic>
+            <Magnetic href="#estimativa" className="ghost">{t.contactSite} ↓</Magnetic>
           </div>
           <p className="contact-line reveal">+55 77 99867-4715 · @luis.artsz</p>
         </section>
