@@ -110,7 +110,9 @@ html.reveal-armed .reveal:not(.in){opacity:0;transform:translateY(26px)}
 
 /* ---------- marquee ---------- */
 .marquee{background:var(--blue);color:#fff;overflow:hidden;transform:rotate(-1.2deg) scale(1.02);margin:44px 0 10px;padding:13px 0}
-.marquee-track{display:flex;width:max-content;animation:scroll 26s linear infinite;font-family:'Bagel Fat One',cursive;font-size:19px;white-space:nowrap}
+.marquee-track{display:flex;width:max-content;animation:scroll 104s linear infinite;font-family:'Bagel Fat One',cursive;font-size:19px;white-space:nowrap;will-change:transform}
+.marquee-half{display:flex;flex-shrink:0;white-space:nowrap}
+.marquee-item{flex-shrink:0}
 @keyframes scroll{to{transform:translateX(-50%)}}
 
 /* ---------- sections ---------- */

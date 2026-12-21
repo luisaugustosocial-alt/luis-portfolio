@@ -168,6 +168,7 @@ export default function Admin() {
     ['exp1Title', 'Experiência 1 — título'], ['exp1Period', 'Experiência 1 — período'], ['exp1Text', 'Experiência 1 — texto'],
     ['exp2Title', 'Experiência 2 — título'], ['exp2Period', 'Experiência 2 — período'], ['exp2Text', 'Experiência 2 — texto'],
     ['estimateText', 'Estimativa — texto'], ['contactText', 'Contato — texto'], ['footer', 'Rodapé'],
+    ['marqueeText', 'Faixa azul que passa — itens separados por vírgula'],
   ];
 
   const saveTexts = async (e) => {

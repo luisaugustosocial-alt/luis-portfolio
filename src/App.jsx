@@ -67,6 +67,9 @@ export default function App() {
   const [estNotes, setEstNotes] = useState('');
   const [estError, setEstError] = useState('');
   const t = { ...T[lang], ...(texts[lang] || {}) };
+  const marqueeItems = (typeof t.marqueeText === 'string' && t.marqueeText.trim()
+    ? t.marqueeText.split(',').map((m) => m.trim()).filter(Boolean)
+    : t.marquee);
   useReveal([lang, projects]);
   // Conteúdo público: sem selecionar/copiar (formulários e admin normais).
   useEffect(() => {
@@ -182,8 +185,12 @@ export default function App() {
 
         <div className="marquee" aria-hidden="true">
           <div className="marquee-track">
-            {[0, 1].map((n) => (
-              <span key={n}>{t.marquee.map((m) => <span key={m} className="marquee-item">{m} ✦ </span>)}</span>
+            {[0, 1].map((half) => (
+              <span key={half} className="marquee-half">
+                {[0, 1, 2, 3].map((rep) => marqueeItems.map((m, i) => (
+                  <span key={`${rep}-${i}`} className="marquee-item">{m} ✦ </span>
+                )))}
+              </span>
             ))}
           </div>
         </div>
