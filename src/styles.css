@@ -270,10 +270,29 @@ html.reveal-armed .reveal:not(.in){opacity:0;transform:translateY(26px)}
 .estimate-price .estimate-converted{font-size:12px;opacity:.75}
 .estimate-total-converted{font-size:.72em;opacity:.85;white-space:nowrap}
 .estimate-send{align-self:flex-start}
+.estimate-convert{align-self:flex-start;cursor:pointer;font:inherit}
+.currency-card{max-width:440px;display:flex;flex-direction:column;max-height:calc(100dvh - 64px)}
+.currency-search{
+  font:inherit;width:100%;padding:13px 15px;margin-top:16px;color:var(--ink);
+  border:2px solid rgba(0,74,173,.4);border-radius:14px;background:#fff;
+}
+.currency-search:focus{outline:3px solid rgba(0,74,173,.3);border-color:var(--blue)}
+.currency-list{list-style:none;margin-top:12px;overflow-y:auto;min-height:0;padding-right:2px}
+.currency-list button{
+  font:inherit;width:100%;display:flex;align-items:baseline;gap:12px;text-align:left;
+  background:none;border:0;border-radius:12px;padding:11px 12px;cursor:pointer;color:var(--blue);font-size:15px;
+}
+.currency-list button b{flex:0 0 52px;font-weight:800}
+.currency-list button span{min-width:0}
+.currency-list button:hover{background:rgba(0,74,173,.09)}
+.currency-list button.active{background:var(--blue);color:#fff;font-weight:700}
+.currency-empty{padding:16px 12px;font-weight:600;opacity:.75}
 @media (max-width:760px){
   .estimate-services{grid-template-columns:1fr}
   .estimate-fields{grid-template-columns:1fr}
   .estimate-send{align-self:stretch;text-align:center}
+  .estimate-convert{align-self:stretch;text-align:center}
+  .currency-card{max-height:calc(100dvh - 36px)}
 }
 
 /* Conteúdo público não selecionável/copiável; formulários e admin normais */

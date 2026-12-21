@@ -45,13 +45,19 @@ export function Chunky({ text, className = '' }) {
   );
 }
 
-// Cotação diária (BRL → USD/EUR/CNY/KES) de API pública sem chave, com
+// Cotação diária (BRL → todas as moedas) de API pública sem chave, com
 // cache no navegador por dia. Cadeia de fallback: open.er-api.com →
 // api.frankfurter.dev → última cotação em cache (qualquer dia) → última
-// cotação conhecida embutida, pra conversão nunca sumir da tela.
-// (Os domínios precisam estar no connect-src do CSP em vercel.json.)
-const FX_CURRENCY = { en: 'USD', es: 'EUR', fr: 'EUR', zh: 'CNY', sw: 'KES' };
-const FX_LAST_KNOWN = { USD: 0.17615, EUR: 0.164823, CNY: 1.1841, KES: 23.008574 }; // 21/12/2026
+// cotação conhecida embutida (moedas mais comuns), pra conversão não
+// sumir da tela. (Domínios no connect-src do CSP em vercel.json.)
+// A moeda NÃO é fixa por idioma (espanhol ≠ só euro, inglês ≠ só dólar):
+// quem visita escolhe a moeda no botão "Converter" da estimativa.
+const FX_LAST_KNOWN = { // 21/12/2026
+  USD: 0.17615, EUR: 0.164823, GBP: 0.137785, MXN: 3.534624, ARS: 285.897432,
+  CNY: 1.1841, JPY: 28.485987, KES: 23.008574, CAD: 0.254305, AUD: 0.272519,
+  CHF: 0.15295, COP: 609.13617, CLP: 178.819338, PEN: 0.612746,
+  UYU: 7.363643, PYG: 1102.188846, BOB: 2.081314,
+};
 function useFxRates(active) {
   const [rates, setRates] = useState(null);
   useEffect(() => {
@@ -60,18 +66,15 @@ function useFxRates(active) {
     const today = new Date().toISOString().slice(0, 10);
     let stale = null;
     try {
-      const cached = JSON.parse(localStorage.getItem('luis-portfolio-fx') || 'null');
+      const cached = JSON.parse(localStorage.getItem('luis-portfolio-fx-v2') || 'null');
       if (cached?.rates?.USD && cached?.rates?.EUR) {
         if (cached.date === today) { setRates(cached.rates); return undefined; }
         stale = cached.rates;
       }
     } catch { /* cache inválido: busca de novo */ }
-    const pickRates = (r) => {
-      const next = { USD: r?.USD, EUR: r?.EUR, CNY: r?.CNY, KES: r?.KES };
-      return next.USD && next.EUR && next.CNY && next.KES ? next : null;
-    };
+    const pickRates = (r) => (r && r.USD && r.EUR && Object.keys(r).length > 50 ? r : null);
     const save = (next) => {
-      try { localStorage.setItem('luis-portfolio-fx', JSON.stringify({ date: today, rates: next })); } catch { /* sem cache */ }
+      try { localStorage.setItem('luis-portfolio-fx-v2', JSON.stringify({ date: today, rates: next })); } catch { /* sem cache */ }
       if (alive) setRates(next);
     };
     (async () => {
@@ -82,7 +85,7 @@ function useFxRates(active) {
         throw new Error('fx');
       } catch { /* tenta a segunda fonte */ }
       try {
-        const r = await fetch('https://api.frankfurter.dev/v1/latest?from=BRL&to=USD,EUR,CNY,KES');
+        const r = await fetch('https://api.frankfurter.dev/v1/latest?from=BRL');
         const next = r.ok ? pickRates((await r.json())?.rates) : null;
         if (next) { save(next); return; }
         throw new Error('fx');
@@ -92,6 +95,24 @@ function useFxRates(active) {
     return () => { alive = false; };
   }, [active]);
   return rates;
+}
+
+// Todas as moedas do mundo, com nome no idioma atual (busca por nome/código).
+const FX_POPULAR = ['USD', 'EUR', 'GBP', 'MXN', 'ARS', 'CNY', 'JPY', 'KES', 'CAD', 'AUD', 'CHF', 'COP'];
+const normalizeText = (s) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function currencyList(lang) {
+  let codes = [];
+  try { codes = Intl.supportedValuesOf('currency'); } catch { codes = Object.keys(FX_LAST_KNOWN); }
+  let names = null; let namesEn = null;
+  try { names = new Intl.DisplayNames([lang], { type: 'currency' }); } catch { /* sem nomes localizados */ }
+  try { namesEn = new Intl.DisplayNames(['en'], { type: 'currency' }); } catch { /* idem */ }
+  const nameOf = (c) => { try { return names?.of(c) || namesEn?.of(c) || c; } catch { return c; } };
+  const enOf = (c) => { try { return namesEn?.of(c) || ''; } catch { return ''; } };
+  const all = codes.filter((c) => c !== 'BRL').map((c) => ({ code: c, name: nameOf(c), hay: normalizeText(`${nameOf(c)} ${enOf(c)} ${c}`) }));
+  all.sort((a, b) => a.name.localeCompare(b.name, lang));
+  const popular = FX_POPULAR.map((c) => all.find((x) => x.code === c)).filter(Boolean);
+  const rest = all.filter((x) => !FX_POPULAR.includes(x.code));
+  return [{ code: 'BRL', name: nameOf('BRL'), hay: normalizeText(`${nameOf('BRL')} ${enOf('BRL')} BRL real`) }, ...popular, ...rest];
 }
 
 // Projetos/serviços salvos no Firestore antes dos idiomas zh/sw só têm
@@ -164,6 +185,9 @@ export default function App({ editor = null }) {
   const [estPhone, setEstPhone] = useState('');
   const [estNotes, setEstNotes] = useState('');
   const [estError, setEstError] = useState('');
+  const [fxChoice, setFxChoice] = useState(() => localStorage.getItem('luis-portfolio-currency') || '');
+  const [fxOpen, setFxOpen] = useState(false);
+  const [fxQuery, setFxQuery] = useState('');
   const effLang = editing ? 'pt' : lang;
   const t = editing ? { ...T.pt, ...editor.textsPt } : { ...T[lang], ...(texts[lang] || {}) };
   const onText = (key) => (editing ? (v) => editor.onText(key, v) : undefined);
@@ -237,14 +261,35 @@ export default function App({ editor = null }) {
 
   const pick = (field) => (typeof field === 'string' ? field : field?.[effLang] || field?.pt || '');
   const money = (v) => new Intl.NumberFormat(lang === 'pt' ? 'pt-BR' : lang, { style: 'currency', currency: 'BRL' }).format(Number(v || 0));
-  // Fora do português: valor convertido ao lado do BRL (EN→USD, ES/FR→EUR).
-  const fxCurrency = !editing ? FX_CURRENCY[lang] : null;
-  const fxRates = useFxRates(!!fxCurrency);
+  // Botão "Converter" só fora do português; a moeda é escolhida pela
+  // pessoa (todas as moedas do mundo), nunca fixa pelo idioma.
+  const showConvert = !editing && lang !== 'pt';
+  const fxCurrency = showConvert && fxChoice && fxChoice !== 'BRL' ? fxChoice : null;
+  const fxRates = useFxRates(!!fxCurrency || fxOpen);
   const converted = (v) => {
     if (!fxCurrency || !fxRates?.[fxCurrency]) return null;
-    return new Intl.NumberFormat(lang, { style: 'currency', currency: fxCurrency, maximumFractionDigits: 0 })
-      .format(Number(v || 0) * fxRates[fxCurrency]);
+    const raw = Number(v || 0) * fxRates[fxCurrency];
+    try {
+      return new Intl.NumberFormat(lang, { style: 'currency', currency: fxCurrency, maximumFractionDigits: raw >= 100 ? 0 : 2 }).format(raw);
+    } catch { return null; }
   };
+  const chooseCurrency = (code) => {
+    const next = code === 'BRL' ? '' : code;
+    setFxChoice(next);
+    try {
+      if (next) localStorage.setItem('luis-portfolio-currency', next);
+      else localStorage.removeItem('luis-portfolio-currency');
+    } catch { /* sem persistência */ }
+    setFxOpen(false);
+    setFxQuery('');
+  };
+  useEffect(() => {
+    if (!fxOpen) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setFxOpen(false); };
+    document.addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
+  }, [fxOpen]);
   const services = editing ? editor.services : (Array.isArray(texts.services) && texts.services.length ? completeServices(texts.services) : ESTIMATE_SERVICES);
   const apps = editing ? editor.apps : (Array.isArray(texts.apps) && texts.apps.length ? texts.apps : APPS);
   const shownProjects = editing ? (editor.projects.length ? editor.projects : DEFAULT_PROJECTS) : projects;
@@ -252,6 +297,7 @@ export default function App({ editor = null }) {
   const estChosen = services.filter((sv) => estSelected.includes(sv.id));
   const estTotal = estChosen.reduce((sum, sv) => sum + sv.price, 0);
   const toggleService = (id) => setEstSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  const currencies = fxOpen ? currencyList(lang) : [];
   const sendEstimate = (e) => {
     e.preventDefault();
     if (!estName.trim() || !estPhone.trim() || estChosen.length === 0) { setEstError(t.estimateError); return; }
@@ -485,8 +531,40 @@ export default function App({ editor = null }) {
             <div className="estimate-total">
               <span>{t.estimateTotal}</span><b>{money(estTotal)}{converted(estTotal) && <span className="estimate-total-converted"> / {converted(estTotal)}</span>}</b>
             </div>
+            {showConvert && (
+              <button type="button" className="btn ghost estimate-convert" onClick={() => setFxOpen(true)} aria-haspopup="dialog">
+                ⇄ {t.estimateConvert}{fxCurrency ? ` · ${fxCurrency}` : ''}
+              </button>
+            )}
             <button type="submit" className="btn estimate-send">{t.estimateSend}</button>
           </form>
+          {fxOpen && showConvert && (
+            <div className="modal-overlay" role="dialog" aria-modal="true" aria-label={t.estimateConvertTitle} onClick={() => setFxOpen(false)}>
+              <div className="modal-card currency-card" onClick={(e) => e.stopPropagation()}>
+                <div className="modal-head">
+                  <h2>{t.estimateConvertTitle}</h2>
+                  <button type="button" className="modal-close" aria-label="×" onClick={() => setFxOpen(false)}>×</button>
+                </div>
+                <input className="currency-search" type="search" value={fxQuery} autoFocus
+                  placeholder={t.estimateSearchCurrency} aria-label={t.estimateSearchCurrency}
+                  onChange={(e) => setFxQuery(e.target.value)} />
+                <ul className="currency-list">
+                  {currencies
+                    .filter((c) => !fxQuery.trim() || c.hay.includes(normalizeText(fxQuery.trim())))
+                    .map((c) => (
+                      <li key={c.code}>
+                        <button type="button" className={c.code === (fxCurrency || 'BRL') ? 'active' : ''} onClick={() => chooseCurrency(c.code)}>
+                          <b>{c.code}</b><span>{c.name}</span>
+                        </button>
+                      </li>
+                    ))}
+                  {currencies.every((c) => fxQuery.trim() && !c.hay.includes(normalizeText(fxQuery.trim()))) && (
+                    <li className="currency-empty">{t.estimateNoCurrency}</li>
+                  )}
+                </ul>
+              </div>
+            </div>
+          )}
         </section>
 
         <section id="contato" className="section contact">
