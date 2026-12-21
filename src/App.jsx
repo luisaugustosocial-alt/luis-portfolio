@@ -216,7 +216,7 @@ export default function App() {
           <div className="hero-ctas center reveal">
             <Magnetic href="https://wa.me/5577998674715">{t.contactWhats}</Magnetic>
             <Magnetic href="https://instagram.com/luis.artsz" className="ghost">@luis.artsz</Magnetic>
-            <Magnetic href="https://duo-creative.vercel.app" className="ghost" external>{t.contactSite} ↗</Magnetic>
+            <Magnetic href="https://luis-artz-ashen.vercel.app" className="ghost" external>{t.contactSite} ↗</Magnetic>
           </div>
           <p className="contact-line reveal">+55 77 99867-4715 · @luis.artsz</p>
         </section>
