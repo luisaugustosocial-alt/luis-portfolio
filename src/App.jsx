@@ -108,7 +108,9 @@ export default function App() {
 
   const pick = (field) => (typeof field === 'string' ? field : field?.[lang] || field?.pt || '');
   const money = (v) => new Intl.NumberFormat(lang === 'pt' ? 'pt-BR' : lang, { style: 'currency', currency: 'BRL' }).format(Number(v || 0));
-  const estChosen = ESTIMATE_SERVICES.filter((sv) => estSelected.includes(sv.id));
+  const services = Array.isArray(texts.services) && texts.services.length ? texts.services : ESTIMATE_SERVICES;
+  const apps = Array.isArray(texts.apps) && texts.apps.length ? texts.apps : APPS;
+  const estChosen = services.filter((sv) => estSelected.includes(sv.id));
   const estTotal = estChosen.reduce((sum, sv) => sum + sv.price, 0);
   const toggleService = (id) => setEstSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
   const sendEstimate = (e) => {
@@ -234,7 +236,7 @@ export default function App() {
             ))}
           </div>
           <p className="apps-label reveal">{t.appsTitle}</p>
-          <div className="apps reveal">{APPS.map((a) => <span key={a} className="chip app">{a}</span>)}</div>
+          <div className="apps reveal">{apps.map((a) => <span key={a} className="chip app">{a}</span>)}</div>
         </section>
 
         <section id="experiencia" className="section">
@@ -256,7 +258,7 @@ export default function App() {
           <p className="lead reveal">{t.estimateText}</p>
           <form className="estimate reveal" onSubmit={sendEstimate}>
             <div className="estimate-services">
-              {ESTIMATE_SERVICES.map((sv) => {
+              {services.map((sv) => {
                 const active = estSelected.includes(sv.id);
                 return (
                   <button type="button" key={sv.id} className={`estimate-card ${active ? 'active' : ''}`} onClick={() => toggleService(sv.id)} aria-pressed={active}>
@@ -286,7 +288,6 @@ export default function App() {
           <div className="hero-ctas center reveal">
             <Magnetic href="https://wa.me/5577998674715">{t.contactWhats}</Magnetic>
             <Magnetic href="https://instagram.com/luis.artsz" className="ghost">@luis.artsz</Magnetic>
-            <Magnetic href="#estimativa" className="ghost">{t.contactSite} ↓</Magnetic>
           </div>
           <p className="contact-line reveal">+55 77 99867-4715 · @luis.artsz</p>
         </section>
