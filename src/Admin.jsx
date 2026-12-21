@@ -52,6 +52,9 @@ export default function Admin() {
   const [notice, setNotice] = useState('');
   const [view, setView] = useState('visual'); // 'visual' (editor clicando no site) | 'classic'
   const [projectModal, setProjectModal] = useState(false);
+  const [heroImages, setHeroImages] = useState(['', '', '']); // URLs das 3 fotos do hero ('' = foto padrão)
+  const [heroModal, setHeroModal] = useState(null); // índice 0-2 da foto sendo trocada
+  const [heroUrl, setHeroUrl] = useState('');
   const [dirtyProjects, setDirtyProjects] = useState(() => new Set());
   const [dirty, setDirty] = useState(false);
 
@@ -75,6 +78,7 @@ export default function Admin() {
     if (s.exists()) {
       const data = s.data();
       if (data.pt) setTextsPt((cur) => ({ ...cur, ...data.pt }));
+      if (Array.isArray(data.heroImages)) setHeroImages([0, 1, 2].map((i) => (typeof data.heroImages[i] === 'string' ? data.heroImages[i] : '')));
       if (Array.isArray(data.apps) && data.apps.length) setAppsText(data.apps.join(', '));
       if (Array.isArray(data.services) && data.services.length) {
         setServices(data.services.map((sv) => ({ id: sv.id, price: sv.price, name: sv.name?.pt || '', description: sv.description?.pt || '' })));
@@ -215,7 +219,7 @@ export default function Admin() {
         });
       }
       const apps = appsText.split(',').map((a) => a.trim()).filter(Boolean);
-      await setDoc(doc(db, 'settings', 'texts'), { ...byLang, apps, services: servicesOut }, { merge: true });
+      await setDoc(doc(db, 'settings', 'texts'), { ...byLang, apps, services: servicesOut, heroImages }, { merge: true });
       setDirty(false);
       setNotice(allOk ? 'Textos e valores salvos e traduzidos automaticamente ✓' : 'Salvo ✓, mas a tradução automática falhou em algum trecho — ficou em português lá. Salve de novo mais tarde pra retraduzir.');
     } catch (err) { setError(err.message); }
@@ -270,6 +274,8 @@ export default function Admin() {
       setProjects((cur) => cur.map((x) => (x.id === pr.id ? { ...x, image: url } : x)));
       setDirtyProjects((cur) => new Set(cur).add(pr.id)); markDirty();
     },
+    heroImages,
+    onHeroImageEdit: (i) => { setHeroUrl(heroImages[i] || ''); setHeroModal(i); },
     onNewProject: () => {
       setForm({ ...emptyProject(), order: projects.length + 1 }); setEditingId(null); setProjectModal(true);
     },
@@ -386,6 +392,37 @@ export default function Admin() {
           </div>
         )}
         <App editor={editorHandlers} />
+        {heroModal !== null && (
+          <div className="modal-overlay" role="dialog" aria-modal="true" aria-label={`Trocar foto ${heroModal + 1} da capa`}
+            onClick={(e) => { if (e.target === e.currentTarget) setHeroModal(null); }}>
+            <div className="modal-card">
+              <div className="modal-head">
+                <h2>Foto {heroModal + 1} da capa</h2>
+                <button type="button" className="modal-close" aria-label="Fechar" onClick={() => setHeroModal(null)}>×</button>
+              </div>
+              <form className="admin-form" onSubmit={(e) => {
+                e.preventDefault();
+                setHeroImages((cur) => cur.map((u, j) => (j === heroModal ? heroUrl.trim() : u)));
+                markDirty(); setHeroModal(null);
+                setNotice('Foto trocada na prévia ✓ Toque em "Salvar alterações" para publicar no site.');
+              }}>
+                <p className="admin-hint">Envie uma foto nova (upload pro ImageKit) ou cole a URL de uma imagem. Deixe vazio para voltar à foto padrão.</p>
+                <label>Enviar foto nova
+                  <span className="file-picker">
+                    <span>{heroUrl ? 'Trocar imagem' : 'Escolher imagem'}</span>
+                    <input type="file" accept="image/*" onChange={(e) => uploadImage(e.target.files[0], (url) => setHeroUrl(url))} />
+                  </span>
+                </label>
+                {heroUrl && <img className="admin-preview" src={heroUrl} alt="Prévia da nova foto" />}
+                <label>Ou URL da imagem<input value={heroUrl} onChange={(e) => setHeroUrl(e.target.value)} placeholder="https://…" /></label>
+                <div className="admin-actions">
+                  <button className="btn" disabled={busy}>{busy ? 'Enviando…' : 'Usar esta foto'}</button>
+                  <button type="button" className="btn ghost" onClick={() => setHeroModal(null)}>Cancelar</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
         {projectModal && (
           <div className="modal-overlay" role="dialog" aria-modal="true" aria-label={editingId ? 'Editar projeto' : 'Novo projeto'}
             onClick={(e) => { if (e.target === e.currentTarget) setProjectModal(false); }}>
@@ -444,6 +481,12 @@ export default function Admin() {
           {TEXT_FIELDS.map(([key, label]) => (
             <label key={key}>{label}
               <textarea value={textsPt[key] || ''} onChange={(e) => setTextsPt({ ...textsPt, [key]: e.target.value })} rows={key.endsWith('Text') || key === 'heroSub' ? 3 : 1} />
+            </label>
+          ))}
+          <h3>Fotos da capa (hero) — URL, vazio = foto padrão</h3>
+          {[0, 1, 2].map((i) => (
+            <label key={i}>Foto {i + 1} da capa — URL
+              <input value={heroImages[i]} onChange={(e) => setHeroImages(heroImages.map((u, j) => (j === i ? e.target.value : u)))} placeholder="https://… (ou troque no editor visual com 2 cliques na foto)" />
             </label>
           ))}
           <label>Apps que eu uso (separados por vírgula)

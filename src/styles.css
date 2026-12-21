@@ -379,3 +379,16 @@ img{-webkit-user-drag:none}
 .page.editing .marquee-half{flex-shrink:1;min-width:0;max-width:100%}
 .page.editing .marquee-item{white-space:normal}
 .page.editing .marquee{padding-left:18px;padding-right:18px}
+
+/* fotos do hero editáveis (2 cliques/toques no editor visual) */
+.page.editing .polaroid.editable-photo{cursor:pointer;outline:2.5px dashed rgba(0,74,173,.55);outline-offset:4px;touch-action:manipulation}
+.page.editing .polaroid.editable-photo:hover{outline-color:var(--blue)}
+.photo-edit-badge{font-family:inherit!important;font-weight:800;font-size:11.5px!important;letter-spacing:.02em}
+.hero-photo-hint{text-align:center;margin-top:14px}
+@media (max-width:760px){
+  /* no editor, as 3 fotos aparecem no celular (no site público seguem 2) */
+  .page.editing .hero-polaroids .p2{display:block}
+  .page.editing .hero-polaroids .polaroid{flex:0 1 30vw;padding:7px 7px 26px}
+  .page.editing .hero-polaroids{gap:10px}
+  .photo-edit-badge{font-size:10px!important}
+}

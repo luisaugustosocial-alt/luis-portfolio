@@ -87,6 +87,19 @@ export default function App({ editor = null }) {
   const Title = ({ k, className = '' }) => (editing
     ? <Editable value={t[k]} onCommit={onText(k)} className={`chunky ${className}`} />
     : <Chunky text={t[k]} className={className} />);
+  // Fotos do hero (3 polaroids): URL salva no admin ou foto embutida (fallback).
+  const heroDefaults = [IMG_UFOB, IMG_MESA, IMG_PROJETO_ENSAIO];
+  const heroSaved = editing ? editor.heroImages : texts.heroImages;
+  const heroImages = heroDefaults.map((d, i) => (Array.isArray(heroSaved) && typeof heroSaved[i] === 'string' && heroSaved[i].trim() ? heroSaved[i] : d));
+  const lastPhotoTap = useRef({ i: -1, at: 0 });
+  const onHeroPhotoTap = (i) => {
+    if (!editing) return;
+    const now = Date.now();
+    if (lastPhotoTap.current.i === i && now - lastPhotoTap.current.at < 450) {
+      lastPhotoTap.current = { i: -1, at: 0 };
+      editor.onHeroImageEdit(i);
+    } else lastPhotoTap.current = { i, at: now };
+  };
   const marqueeItems = (typeof t.marqueeText === 'string' && t.marqueeText.trim()
     ? t.marqueeText.split(',').map((m) => m.trim()).filter(Boolean)
     : t.marquee);
@@ -197,11 +210,18 @@ export default function App({ editor = null }) {
             <Magnetic href="#projetos"><Editable value={t.heroCta} onCommit={onText('heroCta')} /> ↓</Magnetic>
             <Magnetic href="#contato" className="ghost"><Editable value={t.heroCta2} onCommit={onText('heroCta2')} /></Magnetic>
           </div>
-          <div className="hero-polaroids" aria-hidden="true">
-            <figure className="polaroid p1"><img src={IMG_UFOB} alt="" /></figure>
-            <figure className="polaroid p2"><img src={IMG_MESA} alt="" /></figure>
-            <figure className="polaroid p3"><img src={IMG_PROJETO_ENSAIO} alt="" /></figure>
+          <div className="hero-polaroids" aria-hidden={editing ? undefined : 'true'}>
+            {heroImages.map((src, i) => (
+              <figure key={i} className={`polaroid p${i + 1} ${editing ? 'editable-photo' : ''}`}
+                title={editing ? 'Clique duas vezes para trocar esta foto' : undefined}
+                onClick={editing ? () => onHeroPhotoTap(i) : undefined}
+                onDoubleClick={editing ? () => editor.onHeroImageEdit(i) : undefined}>
+                <img src={src} alt="" draggable={false} />
+                {editing && <figcaption className="photo-edit-badge">2× clique p/ trocar</figcaption>}
+              </figure>
+            ))}
           </div>
+          {editing && <p className="edit-hint hero-photo-hint">Clique duas vezes numa das três fotos para trocar a foto dela.</p>}
           <div className="hero-foot">
             <span>+55 77 99867-4715</span><span>@LUIS.ARTSZ</span>
           </div>
