@@ -45,31 +45,87 @@ export function Chunky({ text, className = '' }) {
   );
 }
 
-// Cotação diária (BRL → USD/EUR) de API pública sem chave, com cache
-// no navegador por dia. Se falhar, retorna null e só o BRL aparece.
+// Cotação diária (BRL → USD/EUR/CNY/KES) de API pública sem chave, com
+// cache no navegador por dia. Cadeia de fallback: open.er-api.com →
+// api.frankfurter.dev → última cotação em cache (qualquer dia) → última
+// cotação conhecida embutida, pra conversão nunca sumir da tela.
+// (Os domínios precisam estar no connect-src do CSP em vercel.json.)
 const FX_CURRENCY = { en: 'USD', es: 'EUR', fr: 'EUR', zh: 'CNY', sw: 'KES' };
+const FX_LAST_KNOWN = { USD: 0.17615, EUR: 0.164823, CNY: 1.1841, KES: 23.008574 }; // 21/12/2026
 function useFxRates(active) {
   const [rates, setRates] = useState(null);
   useEffect(() => {
     if (!active) return undefined;
     let alive = true;
     const today = new Date().toISOString().slice(0, 10);
+    let stale = null;
     try {
       const cached = JSON.parse(localStorage.getItem('luis-portfolio-fx') || 'null');
-      if (cached && cached.date === today && cached.rates) { setRates(cached.rates); return undefined; }
+      if (cached?.rates?.USD && cached?.rates?.EUR) {
+        if (cached.date === today) { setRates(cached.rates); return undefined; }
+        stale = cached.rates;
+      }
     } catch { /* cache inválido: busca de novo */ }
-    fetch('https://open.er-api.com/v6/latest/BRL')
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('fx'))))
-      .then((data) => {
-        const next = { USD: data?.rates?.USD, EUR: data?.rates?.EUR, CNY: data?.rates?.CNY, KES: data?.rates?.KES };
-        if (!next.USD || !next.EUR || !next.CNY || !next.KES) return;
-        try { localStorage.setItem('luis-portfolio-fx', JSON.stringify({ date: today, rates: next })); } catch { /* sem cache */ }
-        if (alive) setRates(next);
-      })
-      .catch(() => { /* fallback silencioso: só BRL */ });
+    const pickRates = (r) => {
+      const next = { USD: r?.USD, EUR: r?.EUR, CNY: r?.CNY, KES: r?.KES };
+      return next.USD && next.EUR && next.CNY && next.KES ? next : null;
+    };
+    const save = (next) => {
+      try { localStorage.setItem('luis-portfolio-fx', JSON.stringify({ date: today, rates: next })); } catch { /* sem cache */ }
+      if (alive) setRates(next);
+    };
+    (async () => {
+      try {
+        const r = await fetch('https://open.er-api.com/v6/latest/BRL');
+        const next = r.ok ? pickRates((await r.json())?.rates) : null;
+        if (next) { save(next); return; }
+        throw new Error('fx');
+      } catch { /* tenta a segunda fonte */ }
+      try {
+        const r = await fetch('https://api.frankfurter.dev/v1/latest?from=BRL&to=USD,EUR,CNY,KES');
+        const next = r.ok ? pickRates((await r.json())?.rates) : null;
+        if (next) { save(next); return; }
+        throw new Error('fx');
+      } catch { /* fallback: cache antigo ou última conhecida */ }
+      if (alive) setRates(stale || FX_LAST_KNOWN);
+    })();
     return () => { alive = false; };
   }, [active]);
   return rates;
+}
+
+// Projetos/serviços salvos no Firestore antes dos idiomas zh/sw só têm
+// pt/en/es/fr. Completa os idiomas que faltam a partir dos padrões do
+// código quando o texto em português é o mesmo do padrão (sem inventar
+// tradução pra texto editado — nesse caso cai no português até salvar
+// de novo no admin, que traduz pra todos os idiomas).
+const ALL_LANGS = ['pt', 'en', 'es', 'fr', 'zh', 'sw'];
+function fillMissingLangs(field, defaultField) {
+  if (!field || typeof field !== 'object' || !defaultField) return field;
+  if ((field.pt || '') !== (defaultField.pt || '')) return field;
+  const out = { ...field };
+  for (const l of ALL_LANGS) if (!out[l] && defaultField[l]) out[l] = defaultField[l];
+  return out;
+}
+function completeProjects(list) {
+  return list.map((p) => {
+    const def = DEFAULT_PROJECTS.find((d) => d.title.pt === p.title?.pt)
+      || DEFAULT_PROJECTS.find((d) => d.order === Number(p.order));
+    if (!def) return p;
+    return {
+      ...p,
+      title: fillMissingLangs(p.title, def.title),
+      category: fillMissingLangs(p.category, def.category),
+      description: fillMissingLangs(p.description, def.description),
+    };
+  });
+}
+function completeServices(list) {
+  return list.map((sv) => {
+    const def = ESTIMATE_SERVICES.find((d) => d.id === sv.id);
+    if (!def) return sv;
+    return { ...sv, name: fillMissingLangs(sv.name, def.name), description: fillMissingLangs(sv.description, def.description) };
+  });
 }
 
 function Magnetic({ children, href, className = '', external = false }) {
@@ -154,20 +210,29 @@ export default function App({ editor = null }) {
     document.documentElement.lang = lang === 'pt' ? 'pt-BR' : lang;
   }, [lang]);
 
+  // Leitura em tempo real: projeto/texto salvo no admin aparece no site
+  // aberto sem precisar recarregar a página.
   useEffect(() => {
-    let alive = true;
+    let unsubs = [];
+    let cancelled = false;
     (async () => {
       try {
         const { db, firebaseReady } = await import('./firebase.js');
-        if (!firebaseReady || !db) return;
-        const { collection, getDocs, doc, getDoc, query, orderBy } = await import('firebase/firestore');
-        const snap = await getDocs(query(collection(db, 'projects'), orderBy('order')));
-        if (alive && !snap.empty) setProjects(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-        const s = await getDoc(doc(db, 'settings', 'texts'));
-        if (alive && s.exists()) setTexts(s.data());
+        if (!firebaseReady || !db || cancelled) return;
+        const { collection, doc, query, orderBy, onSnapshot } = await import('firebase/firestore');
+        unsubs.push(onSnapshot(
+          query(collection(db, 'projects'), orderBy('order')),
+          (snap) => { if (!snap.empty) setProjects(completeProjects(snap.docs.map((d) => ({ id: d.id, ...d.data() })))); },
+          () => { /* fallback: conteúdo padrão */ },
+        ));
+        unsubs.push(onSnapshot(
+          doc(db, 'settings', 'texts'),
+          (s) => { if (s.exists()) setTexts(s.data()); },
+          () => { /* fallback: conteúdo padrão */ },
+        ));
       } catch { /* fallback: conteúdo padrão */ }
     })();
-    return () => { alive = false; };
+    return () => { cancelled = true; unsubs.forEach((u) => u()); };
   }, []);
 
   const pick = (field) => (typeof field === 'string' ? field : field?.[effLang] || field?.pt || '');
@@ -180,7 +245,7 @@ export default function App({ editor = null }) {
     return new Intl.NumberFormat(lang, { style: 'currency', currency: fxCurrency, maximumFractionDigits: 0 })
       .format(Number(v || 0) * fxRates[fxCurrency]);
   };
-  const services = editing ? editor.services : (Array.isArray(texts.services) && texts.services.length ? texts.services : ESTIMATE_SERVICES);
+  const services = editing ? editor.services : (Array.isArray(texts.services) && texts.services.length ? completeServices(texts.services) : ESTIMATE_SERVICES);
   const apps = editing ? editor.apps : (Array.isArray(texts.apps) && texts.apps.length ? texts.apps : APPS);
   const shownProjects = editing ? (editor.projects.length ? editor.projects : DEFAULT_PROJECTS) : projects;
   const realProjects = !editing || editor.projects.length > 0;
