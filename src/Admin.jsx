@@ -10,7 +10,8 @@ async function translateText(text, target) {
   const clean = (text || '').trim();
   if (!clean) return { text: '', ok: true };
   try {
-    const res = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=pt&tl=${target}&dt=t&q=${encodeURIComponent(clean)}`);
+    const tl = target === 'zh' ? 'zh-CN' : target;
+    const res = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=pt&tl=${tl}&dt=t&q=${encodeURIComponent(clean)}`);
     const data = await res.json();
     const translated = Array.isArray(data?.[0]) ? data[0].map((seg) => seg?.[0] || '').join('') : '';
     if (!res.ok || !translated) throw new Error('tradução indisponível');
@@ -21,7 +22,7 @@ async function translateText(text, target) {
 async function translateAll(ptText) {
   const out = { pt: ptText || '' };
   let allOk = true;
-  for (const lang of ['en', 'es', 'fr']) {
+  for (const lang of ['en', 'es', 'fr', 'zh', 'sw']) {
     const r = await translateText(ptText, lang);
     out[lang] = r.text;
     if (!r.ok) allOk = false;
@@ -30,9 +31,9 @@ async function translateAll(ptText) {
 }
 
 const emptyProject = () => ({
-  title: { pt: '', en: '', es: '', fr: '' },
-  category: { pt: '', en: '', es: '', fr: '' },
-  description: { pt: '', en: '', es: '', fr: '' },
+  title: { pt: '', en: '', es: '', fr: '', zh: '', sw: '' },
+  category: { pt: '', en: '', es: '', fr: '', zh: '', sw: '' },
+  description: { pt: '', en: '', es: '', fr: '', zh: '', sw: '' },
   image: '', order: 99,
 });
 
@@ -134,7 +135,7 @@ export default function Admin() {
     e.preventDefault(); setBusy(true); setError(''); setNotice('');
     try {
       const { collection, addDoc, doc, updateDoc } = await import('firebase/firestore');
-      setNotice('Traduzindo automaticamente pra inglês, espanhol e francês…');
+      setNotice('Traduzindo automaticamente pra inglês, espanhol, francês, mandarim e suaíli…');
       const [title, category, description] = await Promise.all([
         translateAll(form.title.pt), translateAll(form.category.pt), translateAll(form.description.pt),
       ]);
@@ -195,17 +196,17 @@ export default function Admin() {
   ];
 
   const saveTexts = async (e) => {
-    if (e) e.preventDefault(); setBusy(true); setError(''); setNotice('Traduzindo automaticamente pra inglês, espanhol e francês…');
+    if (e) e.preventDefault(); setBusy(true); setError(''); setNotice('Traduzindo automaticamente pra inglês, espanhol, francês, mandarim e suaíli…');
     try {
       const { doc, setDoc } = await import('firebase/firestore');
-      const byLang = { pt: {}, en: {}, es: {}, fr: {} };
+      const byLang = { pt: {}, en: {}, es: {}, fr: {}, zh: {}, sw: {} };
       let allOk = true;
       for (const [key] of TEXT_FIELDS) {
         const value = (textsPt[key] || '').trim();
-        if (!value || value === T.pt[key]) { for (const l of ['pt', 'en', 'es', 'fr']) byLang[l][key] = T[l][key]; continue; }
+        if (!value || value === T.pt[key]) { for (const l of ['pt', 'en', 'es', 'fr', 'zh', 'sw']) byLang[l][key] = T[l][key]; continue; }
         const r = await translateAll(value);
         if (!r.allOk) allOk = false;
-        for (const l of ['pt', 'en', 'es', 'fr']) byLang[l][key] = r.out[l];
+        for (const l of ['pt', 'en', 'es', 'fr', 'zh', 'sw']) byLang[l][key] = r.out[l];
       }
       const servicesOut = [];
       for (const sv of services) {
@@ -215,8 +216,8 @@ export default function Admin() {
         if ((name && !name.allOk) || (desc && !desc.allOk)) allOk = false;
         servicesOut.push({
           id: sv.id, price: Number(sv.price) || 0,
-          name: name ? name.out : (base?.name || { pt: sv.name, en: sv.name, es: sv.name, fr: sv.name }),
-          description: desc ? desc.out : (base?.description || { pt: sv.description, en: sv.description, es: sv.description, fr: sv.description }),
+          name: name ? name.out : (base?.name || { pt: sv.name, en: sv.name, es: sv.name, fr: sv.name, zh: sv.name, sw: sv.name }),
+          description: desc ? desc.out : (base?.description || { pt: sv.description, en: sv.description, es: sv.description, fr: sv.description, zh: sv.description, sw: sv.description }),
         });
       }
       const apps = appsText.split(',').map((a) => a.trim()).filter(Boolean);
@@ -312,7 +313,7 @@ export default function Admin() {
 
   const projectForm = (
     <form onSubmit={saveProject} className="admin-form">
-      <p className="admin-hint">Preencha só em português — o site traduz automaticamente pra inglês, espanhol e francês ao salvar. Ao salvar, o projeto aparece direto no site.</p>
+      <p className="admin-hint">Preencha só em português — o site traduz automaticamente pra inglês, espanhol, francês, mandarim e suaíli ao salvar. Ao salvar, o projeto aparece direto no site.</p>
       <label>Título<input value={form.title.pt} onChange={(e) => setField('title', 'pt', e.target.value)} required /></label>
       <label>Categoria<input value={form.category.pt} onChange={(e) => setField('category', 'pt', e.target.value)} /></label>
       <label>Descrição<textarea value={form.description.pt} onChange={(e) => setField('description', 'pt', e.target.value)} rows={3} /></label>
@@ -478,7 +479,7 @@ export default function Admin() {
       <section className="admin-box">
         <h2>Textos do site</h2>
         <form onSubmit={saveTexts} className="admin-form">
-          <p className="admin-hint">Edite cada área do site só em português — a tradução pra inglês, espanhol e francês é automática ao salvar.</p>
+          <p className="admin-hint">Edite cada área do site só em português — a tradução pra inglês, espanhol, francês, mandarim e suaíli é automática ao salvar.</p>
           {TEXT_FIELDS.map(([key, label]) => (
             <label key={key}>{label}
               <textarea value={textsPt[key] || ''} onChange={(e) => setTextsPt({ ...textsPt, [key]: e.target.value })} rows={key.endsWith('Text') || key === 'heroSub' ? 3 : 1} />

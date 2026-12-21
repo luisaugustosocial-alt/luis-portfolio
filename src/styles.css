@@ -267,6 +267,8 @@ html.reveal-armed .reveal:not(.in){opacity:0;transform:translateY(26px)}
   background:var(--blue);color:#fff;border-radius:20px;padding:18px 22px;font-size:16px;font-weight:600;
 }
 .estimate-total b{font-family:'Bagel Fat One',cursive;font-weight:400;font-size:clamp(24px,6vw,36px)}
+.estimate-price .estimate-converted{font-size:12px;opacity:.75}
+.estimate-total-converted{font-size:.72em;opacity:.85;white-space:nowrap}
 .estimate-send{align-self:flex-start}
 @media (max-width:760px){
   .estimate-services{grid-template-columns:1fr}

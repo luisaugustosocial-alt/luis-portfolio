@@ -45,6 +45,33 @@ export function Chunky({ text, className = '' }) {
   );
 }
 
+// Cotação diária (BRL → USD/EUR) de API pública sem chave, com cache
+// no navegador por dia. Se falhar, retorna null e só o BRL aparece.
+const FX_CURRENCY = { en: 'USD', es: 'EUR', fr: 'EUR', zh: 'CNY', sw: 'KES' };
+function useFxRates(active) {
+  const [rates, setRates] = useState(null);
+  useEffect(() => {
+    if (!active) return undefined;
+    let alive = true;
+    const today = new Date().toISOString().slice(0, 10);
+    try {
+      const cached = JSON.parse(localStorage.getItem('luis-portfolio-fx') || 'null');
+      if (cached && cached.date === today && cached.rates) { setRates(cached.rates); return undefined; }
+    } catch { /* cache inválido: busca de novo */ }
+    fetch('https://open.er-api.com/v6/latest/BRL')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('fx'))))
+      .then((data) => {
+        const next = { USD: data?.rates?.USD, EUR: data?.rates?.EUR, CNY: data?.rates?.CNY, KES: data?.rates?.KES };
+        if (!next.USD || !next.EUR || !next.CNY || !next.KES) return;
+        try { localStorage.setItem('luis-portfolio-fx', JSON.stringify({ date: today, rates: next })); } catch { /* sem cache */ }
+        if (alive) setRates(next);
+      })
+      .catch(() => { /* fallback silencioso: só BRL */ });
+    return () => { alive = false; };
+  }, [active]);
+  return rates;
+}
+
 function Magnetic({ children, href, className = '', external = false }) {
   const ref = useRef(null);
   const onMove = (e) => {
@@ -145,6 +172,14 @@ export default function App({ editor = null }) {
 
   const pick = (field) => (typeof field === 'string' ? field : field?.[effLang] || field?.pt || '');
   const money = (v) => new Intl.NumberFormat(lang === 'pt' ? 'pt-BR' : lang, { style: 'currency', currency: 'BRL' }).format(Number(v || 0));
+  // Fora do português: valor convertido ao lado do BRL (EN→USD, ES/FR→EUR).
+  const fxCurrency = !editing ? FX_CURRENCY[lang] : null;
+  const fxRates = useFxRates(!!fxCurrency);
+  const converted = (v) => {
+    if (!fxCurrency || !fxRates?.[fxCurrency]) return null;
+    return new Intl.NumberFormat(lang, { style: 'currency', currency: fxCurrency, maximumFractionDigits: 0 })
+      .format(Number(v || 0) * fxRates[fxCurrency]);
+  };
   const services = editing ? editor.services : (Array.isArray(texts.services) && texts.services.length ? texts.services : ESTIMATE_SERVICES);
   const apps = editing ? editor.apps : (Array.isArray(texts.apps) && texts.apps.length ? texts.apps : APPS);
   const shownProjects = editing ? (editor.projects.length ? editor.projects : DEFAULT_PROJECTS) : projects;
@@ -370,7 +405,7 @@ export default function App({ editor = null }) {
                   <button type="button" key={sv.id} className={`estimate-card ${active ? 'active' : ''}`} onClick={() => toggleService(sv.id)} aria-pressed={active}>
                     <span className="estimate-check">{active ? '✓' : '+'}</span>
                     <span className="estimate-info"><b>{pick(sv.name)}</b><small>{pick(sv.description)}</small></span>
-                    <span className="estimate-price"><small>{t.estimateFrom}</small>{money(sv.price)}</span>
+                    <span className="estimate-price"><small>{t.estimateFrom}</small>{money(sv.price)}{converted(sv.price) && <small className="estimate-converted">≈ {converted(sv.price)}</small>}</span>
                   </button>
                 );
               })}
@@ -383,7 +418,7 @@ export default function App({ editor = null }) {
             </div>
             {estError && <p className="admin-error">{estError}</p>}
             <div className="estimate-total">
-              <span>{t.estimateTotal}</span><b>{money(estTotal)}</b>
+              <span>{t.estimateTotal}</span><b>{money(estTotal)}{converted(estTotal) && <span className="estimate-total-converted"> / {converted(estTotal)}</span>}</b>
             </div>
             <button type="submit" className="btn estimate-send">{t.estimateSend}</button>
           </form>
