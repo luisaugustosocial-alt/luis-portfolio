@@ -68,6 +68,22 @@ export default function App() {
   const [estError, setEstError] = useState('');
   const t = { ...T[lang], ...(texts[lang] || {}) };
   useReveal([lang, projects]);
+  // Conteúdo público: sem selecionar/copiar (formulários e admin normais).
+  useEffect(() => {
+    const isField = (t) => t && t.closest && t.closest('input, textarea, select, [contenteditable]');
+    const block = (e) => { if (!isField(e.target)) e.preventDefault(); };
+    document.addEventListener('copy', block);
+    document.addEventListener('cut', block);
+    document.addEventListener('contextmenu', block);
+    document.addEventListener('selectstart', block);
+    return () => {
+      document.removeEventListener('copy', block);
+      document.removeEventListener('cut', block);
+      document.removeEventListener('contextmenu', block);
+      document.removeEventListener('selectstart', block);
+    };
+  }, []);
+
 
   useEffect(() => {
     localStorage.setItem('luis-portfolio-lang', lang);

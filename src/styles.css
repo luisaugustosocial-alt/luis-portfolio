@@ -267,3 +267,8 @@ html.reveal-armed .reveal:not(.in){opacity:0;transform:translateY(26px)}
   .estimate-fields{grid-template-columns:1fr}
   .estimate-send{align-self:stretch;text-align:center}
 }
+
+/* Conteúdo público não selecionável/copiável; formulários e admin normais */
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,select,[contenteditable],.admin-page{-webkit-user-select:text;user-select:text}
+img{-webkit-user-drag:none}
