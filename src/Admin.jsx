@@ -64,6 +64,8 @@ export default function Admin() {
   const [dirty, setDirty] = useState(false);
   const [crop, setCrop] = useState(null); // {file, aspect, title, onDone} cortador de foto
   const [uploading, setUploading] = useState(false); // enviando imagem pro ImageKit
+  const [roleState, setRoleState] = useState('checking'); // checking | admin | denied | error
+  const [cooldown, setCooldown] = useState(0); // segundos restantes após falhas de login
 
   const [, force] = useState(0);
   useEffect(() => {
@@ -99,14 +101,48 @@ export default function Admin() {
     }
   };
 
-  useEffect(() => { if (user) load().catch((e) => setError(e.message)); }, [user]);
+  useEffect(() => {
+    if (!user) { setRoleState('checking'); return; }
+    let alive = true;
+    (async () => {
+      try {
+        const { doc, getDoc } = await import('firebase/firestore');
+        const snap = await getDoc(doc(db, 'users', user.uid));
+        if (!alive) return;
+        if (snap.exists() && snap.data()?.role === 'admin') {
+          setRoleState('admin');
+          load().catch((e) => { console.error(e); setError('Não consegui carregar os dados. Recarrega a página e tenta de novo.'); });
+        } else setRoleState('denied');
+      } catch (e) { console.error(e); if (alive) setRoleState('error'); }
+    })();
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
 
   const login = async (e) => {
-    e.preventDefault(); setError(''); setBusy(true);
+    e.preventDefault();
+    if (cooldown > 0) return;
+    setError(''); setBusy(true);
     try {
       const { signInWithEmailAndPassword } = await import('firebase/auth');
-      await signInWithEmailAndPassword(auth, email.trim(), password);
-    } catch { setError('E-mail ou senha inválidos. Confira e tente de novo.'); }
+      await signInWithEmailAndPassword(auth, email.trim().slice(0, 254), password.slice(0, 256));
+      sessionStorage.removeItem('luis-portfolio-login-fails');
+    } catch {
+      // Erro genérico de propósito: não diz se o e-mail existe.
+      const fails = Number(sessionStorage.getItem('luis-portfolio-login-fails') || 0) + 1;
+      sessionStorage.setItem('luis-portfolio-login-fails', String(fails));
+      const wait = fails >= 8 ? 300 : fails >= 6 ? 120 : fails >= 5 ? 60 : fails >= 4 ? 30 : fails >= 3 ? 15 : 0;
+      if (wait) setCooldown(wait);
+      setError(wait
+        ? `E-mail ou senha inválidos. Espera ${wait} segundos e tenta de novo.`
+        : 'E-mail ou senha inválidos. Confira e tente de novo.');
+    }
     setBusy(false);
   };
 
@@ -117,6 +153,11 @@ export default function Admin() {
 
   const uploadImage = async (file, onDone) => {
     if (!file || !user) return null;
+    const okTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
+    if (!okTypes.includes(file.type) || file.size > 10 * 1024 * 1024) {
+      setError('Essa imagem não serve: usa JPG, PNG, WebP, GIF ou AVIF de até 10 MB.');
+      return null;
+    }
     setBusy(true); setUploading(true); setError('');
     setNotice('Enviando a imagem… espera um pouquinho.');
     try {
@@ -134,12 +175,12 @@ export default function Admin() {
       body.append('folder', '/luis-portfolio');
       const up = await fetch('https://upload.imagekit.io/api/v1/files/upload', { method: 'POST', body });
       const data = await up.json();
-      if (!up.ok || !data.url) throw new Error(data.message || 'Upload falhou.');
+      if (!up.ok || !data.url) throw new Error('Upload falhou.');
       if (onDone) onDone(data.url); else setForm((f) => ({ ...f, image: data.url }));
       setNotice('Imagem enviada e aplicada ✓ Confira na prévia e salve para publicar.');
       setBusy(false); setUploading(false);
       return data.url;
-    } catch (err) { setNotice(''); setError(`A imagem não subiu: ${err.message} Tenta de novo.`); }
+    } catch (err) { console.error(err); setNotice(''); setError('A imagem não subiu. Tenta de novo.'); }
     setBusy(false); setUploading(false);
     return null;
   };
@@ -174,7 +215,7 @@ export default function Admin() {
       setNotice(title.allOk && category.allOk && description.allOk
         ? 'Projeto salvo e traduzido automaticamente ✓'
         : 'Projeto salvo ✓, mas a tradução automática falhou em algum idioma — ficou em português lá. Salve de novo mais tarde pra retraduzir.');
-    } catch (err) { setError(`Não salvou: ${err.message}`); }
+    } catch (err) { console.error(err); setError('Não salvou. Confere a internet e tenta de novo.'); }
     setBusy(false);
   };
 
@@ -195,7 +236,7 @@ export default function Admin() {
       }
       await load();
       setNotice('Projetos padrão importados pro banco ✓');
-    } catch (err) { setError(err.message); }
+    } catch (err) { console.error(err); setError('Não consegui importar. Tenta de novo.'); }
     setBusy(false);
   };
 
@@ -286,7 +327,7 @@ export default function Admin() {
       writeContentCache({ texts: savedTexts });
       setDirty(false);
       setNotice(allOk ? 'Textos e valores salvos e traduzidos automaticamente ✓' : 'Salvo ✓, mas a tradução automática falhou em algum trecho — ficou em português lá. Salve de novo mais tarde pra retraduzir.');
-    } catch (err) { setError(err.message); }
+    } catch (err) { console.error(err); setError('Não salvou. Confere a internet e tenta de novo.'); }
     setBusy(false);
   };
 
@@ -381,26 +422,26 @@ export default function Admin() {
       }
       await saveTexts();
       setNotice('Tudo salvo e traduzido automaticamente ✓ Já está no site.');
-    } catch (err) { setError(`Não salvou: ${err.message}`); }
+    } catch (err) { console.error(err); setError('Não salvou. Confere a internet e tenta de novo.'); }
     setBusy(false);
   };
 
   const projectForm = (
     <form onSubmit={saveProject} className="admin-form">
       <p className="admin-hint">Preencha só em português — o site traduz automaticamente pra inglês, espanhol, francês, mandarim e suaíli ao salvar. Ao salvar, o projeto aparece direto no site.</p>
-      <label>Título<input value={form.title.pt} onChange={(e) => setField('title', 'pt', e.target.value)} required /></label>
-      <label>Categoria<input value={form.category.pt} onChange={(e) => setField('category', 'pt', e.target.value)} /></label>
-      <label>Descrição<textarea value={form.description.pt} onChange={(e) => setField('description', 'pt', e.target.value)} rows={3} /></label>
-      <label>Ordem<input type="number" value={form.order} onChange={(e) => setForm({ ...form, order: e.target.value })} /></label>
+      <label>Título<input value={form.title.pt} maxLength={120} onChange={(e) => setField('title', 'pt', e.target.value)} required /></label>
+      <label>Categoria<input value={form.category.pt} maxLength={80} onChange={(e) => setField('category', 'pt', e.target.value)} /></label>
+      <label>Descrição<textarea value={form.description.pt} maxLength={1000} onChange={(e) => setField('description', 'pt', e.target.value)} rows={3} /></label>
+      <label>Ordem<input type="number" min="0" max="10000" value={form.order} onChange={(e) => setForm({ ...form, order: e.target.value })} /></label>
       <label>Imagem (upload pro ImageKit)
         <span className="file-picker">
           <span>{form.image ? 'Trocar imagem' : 'Escolher imagem'}</span>
-          <input type="file" accept="image/*" onChange={(e) => { startCrop(e.target.files[0], 4 / 3.1, 'foto do projeto', (f) => uploadImage(f)); e.target.value = ''; }} />
+          <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" onChange={(e) => { startCrop(e.target.files[0], 4 / 3.1, 'foto do projeto', (f) => uploadImage(f)); e.target.value = ''; }} />
         </span>
       </label>
       {uploading && <p className="admin-hint">Enviando a imagem… espera ela aparecer aqui antes de salvar.</p>}
       {form.image && <img className="admin-preview" src={form.image} alt="Prévia" />}
-      <label>Ou URL da imagem<input value={form.image} onChange={(e) => setForm({ ...form, image: e.target.value })} /></label>
+      <label>Ou URL da imagem<input type="url" maxLength={2048} value={form.image} onChange={(e) => setForm({ ...form, image: e.target.value })} placeholder="https://…" /></label>
       <div className="admin-actions">
         <button className="btn" disabled={busy}>{uploading ? 'Enviando imagem…' : busy ? 'Salvando…' : 'Salvar projeto'}</button>
         <button type="button" className="btn ghost" onClick={() => { setProjectModal(false); setForm(emptyProject()); setEditingId(null); }}>Cancelar</button>
@@ -426,10 +467,10 @@ export default function Admin() {
         <h1>Área administrativa</h1>
         <p>Entre com a conta cadastrada no Firebase.</p>
         <form onSubmit={login} className="admin-form">
-          <label>E-mail<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" /></label>
+          <label>E-mail<input type="email" value={email} maxLength={254} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" /></label>
           <label>Senha
             <span className="password-field">
-              <input type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
+              <input type={showPassword ? 'text' : 'password'} value={password} maxLength={256} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
               <button type="button" className="eye-btn" onClick={() => setShowPassword((s) => !s)}
                 aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'} aria-pressed={showPassword}>
                 <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -441,8 +482,24 @@ export default function Admin() {
             </span>
           </label>
           {error && <p className="admin-error">{error}</p>}
-          <button className="btn" disabled={busy}>{busy ? 'Entrando…' : 'Entrar'}</button>
+          <button className="btn" disabled={busy || cooldown > 0}>{busy ? 'Entrando…' : cooldown > 0 ? `Espera ${cooldown}s…` : 'Entrar'}</button>
         </form>
+        <a href="/">← Voltar pro portfólio</a>
+      </div>
+    );
+  }
+
+  if (roleState !== 'admin') {
+    return (
+      <div className="admin-page">
+        <h1>Área administrativa</h1>
+        {roleState === 'checking' && <p>Conferindo seu acesso…</p>}
+        {roleState === 'denied' && <p>Esta conta não tem acesso de administrador a este site.</p>}
+        {roleState === 'error' && <p>Não consegui conferir seu acesso agora. Recarrega a página e tenta de novo.</p>}
+        <div className="admin-actions">
+          {roleState === 'error' && <button type="button" className="btn" onClick={() => window.location.reload()}>Tentar de novo</button>}
+          <button type="button" className="btn ghost" onClick={logout}>Sair</button>
+        </div>
         <a href="/">← Voltar pro portfólio</a>
       </div>
     );
@@ -490,7 +547,7 @@ export default function Admin() {
                 <label>Enviar foto nova
                   <span className="file-picker">
                     <span>{heroUrl ? 'Trocar imagem' : 'Escolher imagem'}</span>
-                    <input type="file" accept="image/*" onChange={(e) => {
+                    <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" onChange={(e) => {
                       const target = heroModal;
                       startCrop(e.target.files[0], 4 / 4.4, 'foto da polaroid', (f) => uploadImage(f, (url) => {
                         // Aplica na hora no lugar certo (antes a foto caía num campo
@@ -506,7 +563,7 @@ export default function Admin() {
                 </label>
                 {uploading && <p className="admin-hint">Enviando a imagem…</p>}
                 {heroUrl && <img className="admin-preview" src={heroUrl} alt="Prévia da nova foto" />}
-                <label>Ou URL da imagem<input value={heroUrl} onChange={(e) => setHeroUrl(e.target.value)} placeholder="https://…" /></label>
+                <label>Ou URL da imagem<input type="url" maxLength={2048} value={heroUrl} onChange={(e) => setHeroUrl(e.target.value)} placeholder="https://…" /></label>
                 <div className="admin-actions">
                   <button className="btn" disabled={busy}>{uploading ? 'Enviando imagem…' : 'Usar esta foto'}</button>
                   <button type="button" className="btn ghost" onClick={() => setHeroModal(null)}>Cancelar</button>
@@ -572,32 +629,32 @@ export default function Admin() {
           <p className="admin-hint">Edite cada área do site só em português — a tradução pra inglês, espanhol, francês, mandarim e suaíli é automática ao salvar.</p>
           {TEXT_FIELDS.map(([key, label]) => (
             <label key={key}>{label}
-              <textarea value={textsPt[key] || ''} onChange={(e) => setTextsPt({ ...textsPt, [key]: e.target.value })} rows={key.endsWith('Text') || key === 'heroSub' ? 3 : 1} />
+              <textarea value={textsPt[key] || ''} maxLength={2000} onChange={(e) => setTextsPt({ ...textsPt, [key]: e.target.value })} rows={key.endsWith('Text') || key === 'heroSub' ? 3 : 1} />
             </label>
           ))}
           <h3>Fotos das seções — URL, vazio = foto padrão</h3>
           <label>Foto da seção Sobre — URL
-            <input value={siteImages.about} onChange={(e) => setSiteImages({ ...siteImages, about: e.target.value })} placeholder="https://… (ou troque no editor visual com 2 cliques na foto)" />
+            <input value={siteImages.about} onChange={(e) => setSiteImages({ ...siteImages, about: e.target.value })} maxLength={2048} placeholder="https://… (ou troque no editor visual com 2 cliques na foto)" />
           </label>
           <label>Foto da seção Formação — URL
-            <input value={siteImages.education} onChange={(e) => setSiteImages({ ...siteImages, education: e.target.value })} placeholder="https://… (ou troque no editor visual com 2 cliques na foto)" />
+            <input value={siteImages.education} onChange={(e) => setSiteImages({ ...siteImages, education: e.target.value })} maxLength={2048} placeholder="https://… (ou troque no editor visual com 2 cliques na foto)" />
           </label>
           <h3>Fotos da capa (hero) — URL, vazio = foto padrão</h3>
           {[0, 1, 2].map((i) => (
             <label key={i}>Foto {i + 1} da capa — URL
-              <input value={heroImages[i]} onChange={(e) => setHeroImages(heroImages.map((u, j) => (j === i ? e.target.value : u)))} placeholder="https://… (ou troque no editor visual com 2 cliques na foto)" />
+              <input value={heroImages[i]} onChange={(e) => setHeroImages(heroImages.map((u, j) => (j === i ? e.target.value : u)))} maxLength={2048} placeholder="https://… (ou troque no editor visual com 2 cliques na foto)" />
             </label>
           ))}
           <label>Apps que eu uso (separados por vírgula)
-            <input value={appsText} onChange={(e) => setAppsText(e.target.value)} />
+            <input value={appsText} maxLength={500} onChange={(e) => setAppsText(e.target.value)} />
           </label>
           <h3>Estimativa — serviços e valores</h3>
           {services.map((sv, i) => (
             <fieldset key={sv.id}>
               <legend>{sv.name || sv.id}</legend>
-              <label>Nome do serviço<input value={sv.name} onChange={(e) => setServices(services.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} /></label>
-              <label>Descrição<input value={sv.description} onChange={(e) => setServices(services.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))} /></label>
-              <label>Valor (R$)<input type="number" min="0" step="1" value={sv.price} onChange={(e) => setServices(services.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))} /></label>
+              <label>Nome do serviço<input value={sv.name} maxLength={120} onChange={(e) => setServices(services.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} /></label>
+              <label>Descrição<input value={sv.description} maxLength={500} onChange={(e) => setServices(services.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))} /></label>
+              <label>Valor (R$)<input type="number" min="0" max="1000000" step="1" value={sv.price} onChange={(e) => setServices(services.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))} /></label>
             </fieldset>
           ))}
           <button className="btn" disabled={busy}>{busy ? 'Salvando e traduzindo…' : 'Salvar textos e valores'}</button>

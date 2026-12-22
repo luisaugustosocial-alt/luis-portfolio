@@ -207,7 +207,7 @@ export function Editable({ value, onCommit, className = '', as: Tag = 'span', mu
     <Tag
       className={`editable ${className}`} style={style} contentEditable suppressContentEditableWarning spellCheck={false}
       title="Clique para editar"
-      onBlur={(e) => onCommit(e.currentTarget.textContent.replace(/\s+/g, ' ').trim())}
+      onBlur={(e) => onCommit(e.currentTarget.textContent.replace(/\s+/g, ' ').trim().slice(0, 2000))}
       onKeyDown={(e) => { if (e.key === 'Enter' && !multiline) { e.preventDefault(); e.currentTarget.blur(); } }}
       onPaste={(e) => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); }}
     >{value}</Tag>
@@ -527,7 +527,7 @@ export default function App({ editor = null }) {
       estPhone.trim() ? `${t.waPhone || T.pt.waPhone}: ${estPhone.trim()}` : '',
     ].filter(Boolean).join('\n');
     const waDigits = (t.heroPhone || '').replace(/\D/g, '');
-    window.open(`https://wa.me/${waDigits.length >= 12 ? waDigits : '5577998674715'}?text=${encodeURIComponent(msg)}`, '_blank');
+    window.open(`https://wa.me/${waDigits.length >= 12 ? waDigits : '5577998674715'}?text=${encodeURIComponent(msg.slice(0, 4000))}`, '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -749,7 +749,7 @@ export default function App({ editor = null }) {
                       </span>
                       <span className="estimate-price">
                         <small><Editable value={t.estimateValueLabel} onCommit={onText('estimateValueLabel')} /></small>
-                        <input type="number" min="0" step="1" value={sv.price} aria-label="Valor do serviço"
+                        <input type="number" min="0" max="1000000" step="1" value={sv.price} aria-label="Valor do serviço"
                           onChange={(e) => editor.onServiceField(sv.id, 'price', e.target.value)} />
                       </span>
                       <button type="button" className="edit-remove" aria-label="Excluir serviço" onClick={() => editor.onDeleteService(sv)}>×</button>
@@ -767,9 +767,9 @@ export default function App({ editor = null }) {
               {editing && <button type="button" className="edit-add-btn big" onClick={editor.onAddService}>+ Adicionar serviço</button>}
             </div>
             <div className="estimate-fields">
-              <label><Editable value={t.estimateName} onCommit={onText('estimateName')} /><input value={estName} onChange={(e) => setEstName(e.target.value)} autoComplete="name" /></label>
-              <label><Editable value={t.estimatePhone} onCommit={onText('estimatePhone')} /><input value={estPhone} onChange={(e) => setEstPhone(e.target.value)} inputMode="tel" autoComplete="tel" placeholder={t.estimatePhonePlaceholder} /></label>
-              <label className="estimate-wide"><Editable value={t.estimateNotes} onCommit={onText('estimateNotes')} /><textarea value={estNotes} onChange={(e) => setEstNotes(e.target.value)} rows="3" /></label>
+              <label><Editable value={t.estimateName} onCommit={onText('estimateName')} /><input value={estName} maxLength={80} onChange={(e) => setEstName(e.target.value)} autoComplete="name" /></label>
+              <label><Editable value={t.estimatePhone} onCommit={onText('estimatePhone')} /><input value={estPhone} maxLength={20} onChange={(e) => setEstPhone(e.target.value)} inputMode="tel" autoComplete="tel" placeholder={t.estimatePhonePlaceholder} /></label>
+              <label className="estimate-wide"><Editable value={t.estimateNotes} onCommit={onText('estimateNotes')} /><textarea value={estNotes} maxLength={1000} onChange={(e) => setEstNotes(e.target.value)} rows="3" /></label>
             </div>
             {editing && (
               <p className="edit-hint">Textos do formulário (clique para editar):{' '}
@@ -800,7 +800,7 @@ export default function App({ editor = null }) {
                   <h2>{t.estimateConvertTitle}</h2>
                   <button type="button" className="modal-close" aria-label="×" onClick={() => setFxOpen(false)}>×</button>
                 </div>
-                <input className="currency-search" type="search" value={fxQuery} autoFocus
+                <input className="currency-search" type="search" value={fxQuery} maxLength={40} autoFocus
                   placeholder={t.estimateSearchCurrency} aria-label={t.estimateSearchCurrency}
                   onChange={(e) => setFxQuery(e.target.value)} />
                 <ul className="currency-list">
@@ -827,7 +827,7 @@ export default function App({ editor = null }) {
           <Editable as="p" className="lead center reveal" multiline value={t.contactText} onCommit={onText('contactText')} />
           <div className="hero-ctas center reveal">
             <Magnetic href={`https://wa.me/${(t.heroPhone || '').replace(/\D/g, '').length >= 12 ? (t.heroPhone || '').replace(/\D/g, '') : '5577998674715'}`}><Editable value={t.contactWhats} onCommit={onText('contactWhats')} /></Magnetic>
-            <Magnetic href={`https://instagram.com/${(t.contactInsta || 'luis.artsz').replace(/^@/, '')}`} className="ghost"><Editable value={t.contactInsta} onCommit={onText('contactInsta')} /></Magnetic>
+            <Magnetic href={`https://instagram.com/${(t.contactInsta || 'luis.artsz').replace(/^@/, '').replace(/[^A-Za-z0-9._]/g, '') || 'luis.artsz'}`} className="ghost"><Editable value={t.contactInsta} onCommit={onText('contactInsta')} /></Magnetic>
           </div>
           <Editable as="p" className="contact-line reveal" value={t.contactLine} onCommit={onText('contactLine')} />
         </section>

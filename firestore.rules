@@ -7,26 +7,50 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
+    // Texto curto e URL de imagem https (ou vazio = foto padrão).
+    function shortText(v, max) { return v is string && v.size() <= max; }
+    function imageUrl(v) {
+      return v is string && v.size() <= 2048 &&
+        (v == '' || v.matches('https://.*'));
+    }
+    function langMap(v) { return v is map && v.size() <= 8; }
+
     match /users/{userId} {
       allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
+      // Ninguém se promove: conta nova só nasce sem role ou como 'user',
+      // e o próprio usuário nunca altera o próprio role.
       allow create: if (signedIn() && request.auth.uid == userId &&
+          request.resource.data.size() <= 10 &&
           (!('role' in request.resource.data) || request.resource.data.role == 'user'))
         || isAdmin();
       allow update: if (signedIn() && request.auth.uid == userId &&
+          request.resource.data.size() <= 10 &&
           (!('role' in request.resource.data) ||
             request.resource.data.role == resource.data.get('role', null)))
         || isAdmin();
       allow delete: if isAdmin();
     }
-    // Projetos do portfólio: leitura pública, escrita só de admin.
+    // Projetos do portfólio: leitura pública, escrita só de admin,
+    // com formato e tamanhos limitados.
     match /projects/{projectId} {
       allow read: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin() &&
+        request.resource.data.keys().hasOnly(['title', 'category', 'description', 'image', 'order']) &&
+        langMap(request.resource.data.title) &&
+        langMap(request.resource.data.category) &&
+        langMap(request.resource.data.description) &&
+        imageUrl(request.resource.data.image) &&
+        request.resource.data.order is number &&
+        request.resource.data.order >= 0 && request.resource.data.order <= 10000;
+      allow delete: if isAdmin();
     }
-    // Textos principais do site: leitura pública, escrita só de admin.
+    // Textos principais do site: leitura pública, escrita só de admin
+    // e só no documento conhecido 'texts'.
     match /settings/{settingId} {
       allow read: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin() && settingId == 'texts' &&
+        request.resource.data.size() <= 40;
+      allow delete: if isAdmin() && settingId == 'texts';
     }
     match /{document=**} {
       allow read, write: if false;
