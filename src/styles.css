@@ -420,3 +420,9 @@ img{-webkit-user-drag:none}
   .page.editing .hero-polaroids{gap:10px}
   .photo-edit-badge{font-size:10px!important}
 }
+
+.drag-handle{display:inline-block;cursor:grab;touch-action:none;user-select:none;color:#004aad;border:1.5px dashed #004aad;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;margin-bottom:8px;background:#eaf2ff}
+.drag-handle:active{cursor:grabbing}
+.editable-photo{position:relative}
+
+.edit-remove-card{margin-top:10px;background:none;border:1.5px solid #d33;color:#d33;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:700;cursor:pointer}

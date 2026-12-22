@@ -54,6 +54,9 @@ export default function Admin() {
   const [view, setView] = useState('visual'); // 'visual' (editor clicando no site) | 'classic'
   const [projectModal, setProjectModal] = useState(false);
   const [heroImages, setHeroImages] = useState(['', '', '']); // URLs das 3 fotos do hero ('' = foto padrão)
+  const [skills, setSkills] = useState(() => [1, 2, 3].map((n) => ({ id: `skill${n}`, title: T.pt[`skill${n}Title`], text: T.pt[`skill${n}Text`] })));
+  const [experiences, setExperiences] = useState(() => [1, 2].map((n) => ({ id: `exp${n}`, title: T.pt[`exp${n}Title`], period: T.pt[`exp${n}Period`], text: T.pt[`exp${n}Text`] })));
+  const [siteImages, setSiteImages] = useState({ about: '', education: '' }); // fotos Sobre/Formação ('' = padrão)
   const [heroModal, setHeroModal] = useState(null); // índice 0-2 da foto sendo trocada
   const [heroUrl, setHeroUrl] = useState('');
   const [dirtyProjects, setDirtyProjects] = useState(() => new Set());
@@ -80,6 +83,9 @@ export default function Admin() {
       const data = s.data();
       if (data.pt) setTextsPt((cur) => ({ ...cur, ...data.pt }));
       if (Array.isArray(data.heroImages)) setHeroImages([0, 1, 2].map((i) => (typeof data.heroImages[i] === 'string' ? data.heroImages[i] : '')));
+      if (Array.isArray(data.skills) && data.skills.length) setSkills(data.skills.map((x) => ({ id: x.id, title: x.title?.pt || '', text: x.text?.pt || '' })));
+      if (Array.isArray(data.experiences) && data.experiences.length) setExperiences(data.experiences.map((x) => ({ id: x.id, title: x.title?.pt || '', period: x.period?.pt || '', text: x.text?.pt || '' })));
+      if (data.siteImages) setSiteImages({ about: data.siteImages.about || '', education: data.siteImages.education || '' });
       if (Array.isArray(data.apps) && data.apps.length) setAppsText(data.apps.join(', '));
       if (Array.isArray(data.services) && data.services.length) {
         setServices(data.services.map((sv) => ({ id: sv.id, price: sv.price, name: sv.name?.pt || '', description: sv.description?.pt || '' })));
@@ -193,6 +199,21 @@ export default function Admin() {
     ['estimateText', 'Estimativa — texto'], ['contactText', 'Contato — texto'], ['footer', 'Rodapé'],
     ['marqueeText', 'Faixa azul que passa — itens separados por vírgula'],
     ['sealYear', 'Capa — selo do ano (vazio = ano atual automático)'],
+    ['brandTop', 'Topo — nome linha 1'], ['brandBottom', 'Topo — nome linha 2'],
+    ['cornerLeft1', 'Capa canto esquerdo — linha 1'], ['cornerLeft2', 'Capa canto esquerdo — linha 2'],
+    ['cornerRight1', 'Capa canto direito — linha 1'], ['cornerRight2', 'Capa canto direito — linha 2'],
+    ['heroPhone', 'Capa/contato — telefone WhatsApp'], ['heroHandle', 'Capa — @ do Instagram'],
+    ['projectLabel', 'Projetos — legenda da foto (ex.: Projeto 01)'],
+    ['aboutPhotoCaption', 'Sobre — legenda da foto'], ['educationPhotoCaption', 'Formação — legenda da foto'],
+    ['contactInsta', 'Contato — botão Instagram (@)'], ['contactLine', 'Contato — linha telefone/@'],
+    ['footerBrand', 'Rodapé — nome'], ['footerAdmin', 'Rodapé — link Admin'],
+    ['estimateName', 'Estimativa — campo nome'], ['estimatePhone', 'Estimativa — campo WhatsApp'],
+    ['estimateNotes', 'Estimativa — campo observações'], ['estimateTotal', 'Estimativa — total'],
+    ['estimateSend', 'Estimativa — botão enviar'], ['estimateFrom', 'Estimativa — "a partir de"'],
+    ['estimateConvert', 'Estimativa — botão Converter'], ['estimateConvertTitle', 'Converter — título'],
+    ['estimateSearchCurrency', 'Converter — buscar moeda'], ['estimateNoCurrency', 'Converter — nenhuma moeda'],
+    ['estimatePhonePlaceholder', 'Estimativa — exemplo de telefone'], ['estimateError', 'Estimativa — mensagem de erro'],
+    ['estimateValueLabel', 'Estimativa — rótulo do valor (editor)'],
   ];
 
   const saveTexts = async (e) => {
@@ -220,8 +241,26 @@ export default function Admin() {
           description: desc ? desc.out : (base?.description || { pt: sv.description, en: sv.description, es: sv.description, fr: sv.description, zh: sv.description, sw: sv.description }),
         });
       }
+      const trField = async (value, defPt, defAll) => {
+        const v = (value || '').trim();
+        if (!v) return defAll || { pt: '', en: '', es: '', fr: '', zh: '', sw: '' };
+        if (defAll && v === defPt) return defAll;
+        const r = await translateAll(v); if (!r.allOk) allOk = false; return r.out;
+      };
+      const defSkill = (id, field) => { const n = id.replace('skill', ''); return ['1','2','3'].includes(n) ? { pt: T.pt[`skill${n}${field === 'title' ? 'Title' : 'Text'}`], all: Object.fromEntries(['pt','en','es','fr','zh','sw'].map((l) => [l, T[l][`skill${n}${field === 'title' ? 'Title' : 'Text'}`]])) } : {}; };
+      const skillsOut = [];
+      for (const sk of skills) {
+        const dt = defSkill(sk.id, 'title'); const dx = defSkill(sk.id, 'text');
+        skillsOut.push({ id: sk.id, title: await trField(sk.title, dt.pt, dt.all), text: await trField(sk.text, dx.pt, dx.all) });
+      }
+      const defExp = (id, field) => { const n = id.replace('exp', ''); const suf = field === 'title' ? 'Title' : field === 'period' ? 'Period' : 'Text'; return ['1','2'].includes(n) ? { pt: T.pt[`exp${n}${suf}`], all: Object.fromEntries(['pt','en','es','fr','zh','sw'].map((l) => [l, T[l][`exp${n}${suf}`]])) } : {}; };
+      const expsOut = [];
+      for (const ex of experiences) {
+        const dt = defExp(ex.id, 'title'); const dp = defExp(ex.id, 'period'); const dx = defExp(ex.id, 'text');
+        expsOut.push({ id: ex.id, title: await trField(ex.title, dt.pt, dt.all), period: await trField(ex.period, dp.pt, dp.all), text: await trField(ex.text, dx.pt, dx.all) });
+      }
       const apps = appsText.split(',').map((a) => a.trim()).filter(Boolean);
-      await setDoc(doc(db, 'settings', 'texts'), { ...byLang, apps, services: servicesOut, heroImages }, { merge: true });
+      await setDoc(doc(db, 'settings', 'texts'), { ...byLang, apps, services: servicesOut, heroImages, siteImages, skills: skillsOut, experiences: expsOut }, { merge: true });
       setDirty(false);
       setNotice(allOk ? 'Textos e valores salvos e traduzidos automaticamente ✓' : 'Salvo ✓, mas a tradução automática falhou em algum trecho — ficou em português lá. Salve de novo mais tarde pra retraduzir.');
     } catch (err) { setError(err.message); }
@@ -277,6 +316,17 @@ export default function Admin() {
       setDirtyProjects((cur) => new Set(cur).add(pr.id)); markDirty();
     },
     heroImages,
+    siteImages,
+    skills,
+    experiences,
+    onSkillsOrder: (ids) => { setSkills((cur) => ids.map((id) => cur.find((x) => x.id === id)).filter(Boolean)); markDirty(); },
+    onSkillField: (id, field, value) => { setSkills((cur) => cur.map((x) => (x.id === id ? { ...x, [field]: value } : x))); markDirty(); },
+    onAddSkill: () => { setSkills((cur) => [...cur, { id: `skill-${Date.now()}`, title: 'Nova habilidade', text: 'Descreva a habilidade aqui.' }]); markDirty(); },
+    onDeleteSkill: (sk) => { if (window.confirm(`Excluir a caixinha "${sk.title}"?`)) { setSkills((cur) => cur.filter((x) => x.id !== sk.id)); markDirty(); } },
+    onExpField: (id, field, value) => { setExperiences((cur) => cur.map((x) => (x.id === id ? { ...x, [field]: value } : x))); markDirty(); },
+    onAddExp: () => { setExperiences((cur) => [...cur, { id: `exp-${Date.now()}`, title: 'Nova experiência', period: 'ano', text: 'Descreva a experiência aqui.' }]); markDirty(); setNotice('Experiência adicionada — clique nos textos para editar e depois salve.'); },
+    onDeleteExp: (ex) => { if (window.confirm(`Excluir a experiência "${ex.title}"?`)) { setExperiences((cur) => cur.filter((x) => x.id !== ex.id)); markDirty(); } },
+    onSiteImageEdit: (k) => { setHeroUrl(siteImages[k] || ''); setHeroModal(k); },
     onHeroImageEdit: (i) => { setHeroUrl(heroImages[i] || ''); setHeroModal(i); },
     onNewProject: () => {
       setForm({ ...emptyProject(), order: projects.length + 1 }); setEditingId(null); setProjectModal(true);
@@ -395,16 +445,17 @@ export default function Admin() {
         )}
         <App editor={editorHandlers} />
         {heroModal !== null && (
-          <div className="modal-overlay" role="dialog" aria-modal="true" aria-label={`Trocar foto ${heroModal + 1} da capa`}
+          <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="Trocar foto"
             onClick={(e) => { if (e.target === e.currentTarget) setHeroModal(null); }}>
             <div className="modal-card">
               <div className="modal-head">
-                <h2>Foto {heroModal + 1} da capa</h2>
+                <h2>{typeof heroModal === 'string' ? (heroModal === 'about' ? 'Foto da seção Sobre' : 'Foto da seção Formação') : `Foto ${heroModal + 1} da capa`}</h2>
                 <button type="button" className="modal-close" aria-label="Fechar" onClick={() => setHeroModal(null)}>×</button>
               </div>
               <form className="admin-form" onSubmit={(e) => {
                 e.preventDefault();
-                setHeroImages((cur) => cur.map((u, j) => (j === heroModal ? heroUrl.trim() : u)));
+                if (typeof heroModal === 'string') setSiteImages((cur) => ({ ...cur, [heroModal]: heroUrl.trim() }));
+                else setHeroImages((cur) => cur.map((u, j) => (j === heroModal ? heroUrl.trim() : u)));
                 markDirty(); setHeroModal(null);
                 setNotice('Foto trocada na prévia ✓ Toque em "Salvar alterações" para publicar no site.');
               }}>
@@ -485,6 +536,13 @@ export default function Admin() {
               <textarea value={textsPt[key] || ''} onChange={(e) => setTextsPt({ ...textsPt, [key]: e.target.value })} rows={key.endsWith('Text') || key === 'heroSub' ? 3 : 1} />
             </label>
           ))}
+          <h3>Fotos das seções — URL, vazio = foto padrão</h3>
+          <label>Foto da seção Sobre — URL
+            <input value={siteImages.about} onChange={(e) => setSiteImages({ ...siteImages, about: e.target.value })} placeholder="https://… (ou troque no editor visual com 2 cliques na foto)" />
+          </label>
+          <label>Foto da seção Formação — URL
+            <input value={siteImages.education} onChange={(e) => setSiteImages({ ...siteImages, education: e.target.value })} placeholder="https://… (ou troque no editor visual com 2 cliques na foto)" />
+          </label>
           <h3>Fotos da capa (hero) — URL, vazio = foto padrão</h3>
           {[0, 1, 2].map((i) => (
             <label key={i}>Foto {i + 1} da capa — URL

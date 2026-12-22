@@ -199,6 +199,9 @@ export default function App({ editor = null }) {
   // Fotos do hero (3 polaroids): URL salva no admin ou foto embutida (fallback).
   const heroDefaults = [IMG_UFOB, IMG_MESA, IMG_PROJETO_ENSAIO];
   const heroSaved = editing ? editor.heroImages : texts.heroImages;
+  const siteImages = editing ? editor.siteImages : texts.siteImages;
+  const aboutImg = siteImages?.about?.trim() ? siteImages.about : IMG_MESA;
+  const educationImg = siteImages?.education?.trim() ? siteImages.education : IMG_UFOB;
   const heroImages = heroDefaults.map((d, i) => (Array.isArray(heroSaved) && typeof heroSaved[i] === 'string' && heroSaved[i].trim() ? heroSaved[i] : d));
   const lastPhotoTap = useRef({ i: -1, at: 0 });
   const onHeroPhotoTap = (i) => {
@@ -206,7 +209,7 @@ export default function App({ editor = null }) {
     const now = Date.now();
     if (lastPhotoTap.current.i === i && now - lastPhotoTap.current.at < 450) {
       lastPhotoTap.current = { i: -1, at: 0 };
-      editor.onHeroImageEdit(i);
+      if (typeof i === 'string') editor.onSiteImageEdit(i); else editor.onHeroImageEdit(i);
     } else lastPhotoTap.current = { i, at: now };
   };
   const marqueeItems = (typeof t.marqueeText === 'string' && t.marqueeText.trim()
@@ -293,6 +296,23 @@ export default function App({ editor = null }) {
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
   }, [fxOpen]);
   const services = editing ? editor.services : (Array.isArray(texts.services) && texts.services.length ? completeServices(texts.services) : ESTIMATE_SERVICES);
+  const defaultSkills = [1, 2, 3].map((n) => ({ id: `skill${n}`, title: { pt: T.pt[`skill${n}Title`], en: T.en[`skill${n}Title`], es: T.es[`skill${n}Title`], fr: T.fr[`skill${n}Title`], zh: T.zh[`skill${n}Title`], sw: T.sw[`skill${n}Title`] }, text: { pt: T.pt[`skill${n}Text`], en: T.en[`skill${n}Text`], es: T.es[`skill${n}Text`], fr: T.fr[`skill${n}Text`], zh: T.zh[`skill${n}Text`], sw: T.sw[`skill${n}Text`] } }));
+  const skillsList = editing ? editor.skills : (Array.isArray(texts.skills) && texts.skills.length ? texts.skills : defaultSkills);
+  const defaultExps = [1, 2].map((n) => ({ id: `exp${n}`, title: { pt: T.pt[`exp${n}Title`], en: T.en[`exp${n}Title`], es: T.es[`exp${n}Title`], fr: T.fr[`exp${n}Title`], zh: T.zh[`exp${n}Title`], sw: T.sw[`exp${n}Title`] }, period: { pt: T.pt[`exp${n}Period`], en: T.en[`exp${n}Period`], es: T.es[`exp${n}Period`], fr: T.fr[`exp${n}Period`], zh: T.zh[`exp${n}Period`], sw: T.sw[`exp${n}Period`] }, text: { pt: T.pt[`exp${n}Text`], en: T.en[`exp${n}Text`], es: T.es[`exp${n}Text`], fr: T.fr[`exp${n}Text`], zh: T.zh[`exp${n}Text`], sw: T.sw[`exp${n}Text`] } }));
+  const expsList = editing ? editor.experiences : (Array.isArray(texts.experiences) && texts.experiences.length ? texts.experiences : defaultExps);
+  const dragSkill = useRef(null);
+  const onSkillDragMove = (e) => {
+    if (!editing || dragSkill.current == null) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-skill]');
+    const over = el ? el.dataset.skill : null;
+    if (over && over !== dragSkill.current) {
+      const ids = skillsList.map((x) => x.id);
+      const from = ids.indexOf(dragSkill.current); const to = ids.indexOf(over);
+      if (from < 0 || to < 0) return;
+      ids.splice(from, 1); ids.splice(to, 0, dragSkill.current);
+      editor.onSkillsOrder(ids);
+    }
+  };
   const apps = editing ? editor.apps : (Array.isArray(texts.apps) && texts.apps.length ? texts.apps : APPS);
   const shownProjects = editing ? (editor.projects.length ? editor.projects : DEFAULT_PROJECTS) : projects;
   const realProjects = !editing || editor.projects.length > 0;
@@ -302,7 +322,7 @@ export default function App({ editor = null }) {
   const currencies = fxOpen ? currencyList(lang) : [];
   const sendEstimate = (e) => {
     e.preventDefault();
-    if (!estName.trim() || !estPhone.trim() || estChosen.length === 0) { setEstError(t.estimateError); return; }
+    if (!estName.trim() || estChosen.length === 0) { setEstError(t.estimateError); return; }
     setEstError('');
     // A mensagem vai no idioma que o cliente está usando no site,
     // com o valor em R$ e, se ele converteu, também o convertido.
@@ -313,15 +333,16 @@ export default function App({ editor = null }) {
       ...estChosen.map((sv) => `• ${pick(sv.name)} — ${withConverted(sv.price)}`),
       `${t.estimateTotal}: ${withConverted(estTotal)}`,
       estNotes.trim() ? `${t.waNotes || T.pt.waNotes}: ${estNotes.trim()}` : '',
-      `${t.waPhone || T.pt.waPhone}: ${estPhone.trim()}`,
+      estPhone.trim() ? `${t.waPhone || T.pt.waPhone}: ${estPhone.trim()}` : '',
     ].filter(Boolean).join('\n');
-    window.open(`https://wa.me/5577998674715?text=${encodeURIComponent(msg)}`, '_blank');
+    const waDigits = (t.heroPhone || '').replace(/\D/g, '');
+    window.open(`https://wa.me/${waDigits.length >= 12 ? waDigits : '5577998674715'}?text=${encodeURIComponent(msg)}`, '_blank');
   };
 
   return (
     <div className={`page ${editing ? 'editing' : ''}`} onClickCapture={editing ? (e) => { if (e.target.closest('a')) e.preventDefault(); } : undefined}>
       <header className="topbar">
-        <a className="brand" href="#top">LUÍS<span>AUGUSTO</span></a>
+        <a className="brand" href="#top"><Editable value={t.brandTop} onCommit={onText('brandTop')} /><span><Editable value={t.brandBottom} onCommit={onText('brandBottom')} /></span></a>
         <nav className="nav">
           <a href="#projetos"><Editable value={t.navProjects} onCommit={onText('navProjects')} /></a>
           <a href="#sobre"><Editable value={t.navAbout} onCommit={onText('navAbout')} /></a>
@@ -350,8 +371,8 @@ export default function App({ editor = null }) {
 
       <main id="top">
         <section className="hero">
-          <span className="corner tl">CREATIVE<br />PORTFOLIO</span>
-          <span className="corner tr">LUÍS<br />AUGUSTO</span>
+          <span className="corner tl"><Editable value={t.cornerLeft1} onCommit={onText('cornerLeft1')} /><br /><Editable value={t.cornerLeft2} onCommit={onText('cornerLeft2')} /></span>
+          <span className="corner tr"><Editable value={t.cornerRight1} onCommit={onText('cornerRight1')} /><br /><Editable value={t.cornerRight2} onCommit={onText('cornerRight2')} /></span>
           <Editable className="seal" value={(t.sealYear || '').trim() || String(new Date().getFullYear())}
             onCommit={editing ? (v) => editor.onText('sealYear', v === String(new Date().getFullYear()) ? '' : v) : undefined} />
           <Editable as="p" className="kicker reveal" value={t.heroKicker} onCommit={onText('heroKicker')} />
@@ -375,7 +396,7 @@ export default function App({ editor = null }) {
           </div>
           {editing && <p className="edit-hint hero-photo-hint">Clique duas vezes numa das três fotos para trocar a foto dela.</p>}
           <div className="hero-foot">
-            <span>+55 77 99867-4715</span><span>@LUIS.ARTSZ</span>
+            <Editable value={t.heroPhone} onCommit={onText('heroPhone')} /><Editable value={t.heroHandle} onCommit={onText('heroHandle')} />
           </div>
         </section>
 
@@ -416,7 +437,7 @@ export default function App({ editor = null }) {
               <article key={p.id} className={`project reveal ${i % 2 ? 'flip' : ''}`}>
                 <figure className="polaroid big">
                   <img src={p.image} alt={pick(p.title)} loading="lazy" />
-                  <figcaption>{t.projectLabel} {String(i + 1).padStart(2, '0')}</figcaption>
+                  <figcaption><Editable value={t.projectLabel} onCommit={onText('projectLabel')} /> {String(i + 1).padStart(2, '0')}</figcaption>
                 </figure>
                 <div className="project-info">
                   <Editable as="span" className="chip" value={pick(p.category)} onCommit={editing && realProjects ? (v) => editor.onProjectField(p.id, 'category', v) : undefined} />
@@ -438,7 +459,11 @@ export default function App({ editor = null }) {
         </section>
 
         <section id="sobre" className="section split">
-          <figure className="polaroid reveal"><img src={IMG_MESA} alt="Mesa de trabalho de Luís" loading="lazy" /><figcaption>@luis.artsz</figcaption></figure>
+          <figure className={`polaroid reveal ${editing ? 'editable-photo' : ''}`} title={editing ? 'Clique duas vezes para trocar esta foto' : undefined}
+            onDoubleClick={editing ? () => editor.onSiteImageEdit('about') : undefined} onClick={editing ? () => onHeroPhotoTap('about') : undefined}>
+            <img src={aboutImg} alt="Mesa de trabalho de Luís" loading="lazy" />
+            {editing && <span className="photo-edit-badge">2× clique p/ trocar</span>}
+            <figcaption><Editable value={t.aboutPhotoCaption} onCommit={onText('aboutPhotoCaption')} /></figcaption></figure>
           <div>
             <h2 className="section-title reveal"><Title k="aboutTitle" /></h2>
             <Editable as="p" className="lead reveal" multiline value={t.aboutText} onCommit={onText('aboutText')} />
@@ -451,20 +476,38 @@ export default function App({ editor = null }) {
             <Editable as="h3" className="school reveal" value={t.educationSchool} onCommit={onText('educationSchool')} />
             <Editable as="p" className="lead reveal" multiline value={t.educationText} onCommit={onText('educationText')} />
           </div>
-          <figure className="polaroid reveal"><img src={IMG_UFOB} alt="UFOB" loading="lazy" /><figcaption>UFOB · Santa Maria da Vitória</figcaption></figure>
+          <figure className={`polaroid reveal ${editing ? 'editable-photo' : ''}`} title={editing ? 'Clique duas vezes para trocar esta foto' : undefined}
+            onDoubleClick={editing ? () => editor.onSiteImageEdit('education') : undefined} onClick={editing ? () => onHeroPhotoTap('education') : undefined}>
+            <img src={educationImg} alt="UFOB" loading="lazy" />
+            {editing && <span className="photo-edit-badge">2× clique p/ trocar</span>}
+            <figcaption><Editable value={t.educationPhotoCaption} onCommit={onText('educationPhotoCaption')} /></figcaption></figure>
         </section>
 
         <section id="habilidades" className="section">
           <h2 className="section-title reveal"><Title k="skillsTitle" /></h2>
           <div className="cards">
-            {[1, 2, 3].map((n, i) => (
-              <article key={n} className="card reveal" style={{ '--tilt': `${(i - 1) * 1.2}deg` }}>
+            {skillsList.map((sk, i) => (
+              <article key={sk.id} data-skill={sk.id} className="card reveal" style={{ '--tilt': `${(i % 3 - 1) * 1.2}deg` }}>
+                {editing && (
+                  <span className="drag-handle" title="Arraste para mudar de lugar" aria-label="Arraste para mudar de lugar"
+                    onPointerDown={(e) => { dragSkill.current = sk.id; e.currentTarget.setPointerCapture(e.pointerId); }}
+                    onPointerMove={onSkillDragMove}
+                    onPointerUp={() => { dragSkill.current = null; }}
+                    onPointerCancel={() => { dragSkill.current = null; }}>⠿ arrastar</span>
+                )}
                 <span className="card-num">{String(i + 1).padStart(2, '0')}</span>
-                <Editable as="h3" value={t[`skill${n}Title`]} onCommit={onText(`skill${n}Title`)} />
-                <Editable as="p" multiline value={t[`skill${n}Text`]} onCommit={onText(`skill${n}Text`)} />
+                <Editable as="h3" value={editing ? sk.title : pick(sk.title)} onCommit={editing ? (v) => editor.onSkillField(sk.id, 'title', v) : undefined} />
+                <Editable as="p" multiline value={editing ? sk.text : pick(sk.text)} onCommit={editing ? (v) => editor.onSkillField(sk.id, 'text', v) : undefined} />
+                {editing && <button type="button" className="edit-remove-card" onClick={() => editor.onDeleteSkill(sk)}>Excluir caixinha</button>}
               </article>
             ))}
           </div>
+          {editing && (
+            <div className="edit-add-row left">
+              <button type="button" className="edit-add-btn big" onClick={editor.onAddSkill}>+ Adicionar habilidade</button>
+              <span className="edit-hint">Arraste pela alça ⠿ para mudar de lugar · os números atualizam sozinhos</span>
+            </div>
+          )}
           <Editable as="p" className="apps-label reveal" value={t.appsTitle} onCommit={onText('appsTitle')} />
           <div className="apps reveal">
             {apps.map((a, i) => (editing ? (
@@ -480,16 +523,22 @@ export default function App({ editor = null }) {
         <section id="experiencia" className="section">
           <h2 className="section-title reveal"><Title k="experienceTitle" /></h2>
           <div className="timeline">
-            {[1, 2].map((n) => (
-              <article key={n} className="exp reveal">
+            {expsList.map((ex) => (
+              <article key={ex.id} className="exp reveal">
                 <span className="dot" />
                 <div>
-                  <h3><Editable value={t[`exp${n}Title`]} onCommit={onText(`exp${n}Title`)} /> <em><Editable value={t[`exp${n}Period`]} onCommit={onText(`exp${n}Period`)} /></em></h3>
-                  <Editable as="p" multiline value={t[`exp${n}Text`]} onCommit={onText(`exp${n}Text`)} />
+                  <h3><Editable value={editing ? ex.title : pick(ex.title)} onCommit={editing ? (v) => editor.onExpField(ex.id, 'title', v) : undefined} /> <em><Editable value={editing ? ex.period : pick(ex.period)} onCommit={editing ? (v) => editor.onExpField(ex.id, 'period', v) : undefined} /></em></h3>
+                  <Editable as="p" multiline value={editing ? ex.text : pick(ex.text)} onCommit={editing ? (v) => editor.onExpField(ex.id, 'text', v) : undefined} />
+                  {editing && <button type="button" className="edit-remove-card" onClick={() => editor.onDeleteExp(ex)}>Excluir experiência</button>}
                 </div>
               </article>
             ))}
           </div>
+          {editing && (
+            <div className="edit-add-row left">
+              <button type="button" className="edit-add-btn big" onClick={editor.onAddExp}>+ Adicionar experiência</button>
+            </div>
+          )}
         </section>
 
 
@@ -509,7 +558,7 @@ export default function App({ editor = null }) {
                         <Editable as="small" multiline value={sv.description} onCommit={(v) => editor.onServiceField(sv.id, 'description', v)} />
                       </span>
                       <span className="estimate-price">
-                        <small>valor (R$)</small>
+                        <small><Editable value={t.estimateValueLabel} onCommit={onText('estimateValueLabel')} /></small>
                         <input type="number" min="0" step="1" value={sv.price} aria-label="Valor do serviço"
                           onChange={(e) => editor.onServiceField(sv.id, 'price', e.target.value)} />
                       </span>
@@ -528,20 +577,31 @@ export default function App({ editor = null }) {
               {editing && <button type="button" className="edit-add-btn big" onClick={editor.onAddService}>+ Adicionar serviço</button>}
             </div>
             <div className="estimate-fields">
-              <label>{t.estimateName}<input value={estName} onChange={(e) => setEstName(e.target.value)} autoComplete="name" /></label>
-              <label>{t.estimatePhone}<input value={estPhone} onChange={(e) => setEstPhone(e.target.value)} inputMode="tel" autoComplete="tel" placeholder="(77) 99999-9999" /></label>
-              <label className="estimate-wide">{t.estimateNotes}<textarea value={estNotes} onChange={(e) => setEstNotes(e.target.value)} rows="3" /></label>
+              <label><Editable value={t.estimateName} onCommit={onText('estimateName')} /><input value={estName} onChange={(e) => setEstName(e.target.value)} autoComplete="name" /></label>
+              <label><Editable value={t.estimatePhone} onCommit={onText('estimatePhone')} /><input value={estPhone} onChange={(e) => setEstPhone(e.target.value)} inputMode="tel" autoComplete="tel" placeholder={t.estimatePhonePlaceholder} /></label>
+              <label className="estimate-wide"><Editable value={t.estimateNotes} onCommit={onText('estimateNotes')} /><textarea value={estNotes} onChange={(e) => setEstNotes(e.target.value)} rows="3" /></label>
             </div>
+            {editing && (
+              <p className="edit-hint">Textos do formulário (clique para editar):{' '}
+                <Editable value={t.estimateFrom} onCommit={onText('estimateFrom')} /> ·{' '}
+                <Editable value={t.estimateConvert} onCommit={onText('estimateConvert')} /> ·{' '}
+                <Editable value={t.estimateConvertTitle} onCommit={onText('estimateConvertTitle')} /> ·{' '}
+                <Editable value={t.estimateSearchCurrency} onCommit={onText('estimateSearchCurrency')} /> ·{' '}
+                <Editable value={t.estimateNoCurrency} onCommit={onText('estimateNoCurrency')} /> ·{' '}
+                <Editable value={t.estimatePhonePlaceholder} onCommit={onText('estimatePhonePlaceholder')} /> ·{' '}
+                <Editable value={t.estimateError} onCommit={onText('estimateError')} />
+              </p>
+            )}
             {estError && <p className="admin-error">{estError}</p>}
             <div className="estimate-total">
-              <span>{t.estimateTotal}</span><b>{money(estTotal)}{converted(estTotal) && <span className="estimate-total-converted"> / {converted(estTotal)}</span>}</b>
+              <span><Editable value={t.estimateTotal} onCommit={onText('estimateTotal')} /></span><b>{money(estTotal)}{converted(estTotal) && <span className="estimate-total-converted"> / {converted(estTotal)}</span>}</b>
             </div>
             {showConvert && (
               <button type="button" className="btn ghost estimate-convert" onClick={() => setFxOpen(true)} aria-haspopup="dialog">
                 ⇄ {t.estimateConvert}{fxCurrency ? ` · ${fxCurrency}` : ''}
               </button>
             )}
-            <button type="submit" className="btn estimate-send">{t.estimateSend}</button>
+            <button type="submit" className="btn estimate-send" onClick={editing ? (e) => e.preventDefault() : undefined}><Editable value={t.estimateSend} onCommit={onText('estimateSend')} /></button>
           </form>
           {fxOpen && showConvert && (
             <div className="modal-overlay" role="dialog" aria-modal="true" aria-label={t.estimateConvertTitle} onClick={() => setFxOpen(false)}>
@@ -576,17 +636,17 @@ export default function App({ editor = null }) {
           <h2 className="section-title center reveal"><Title k="contactTitle" /></h2>
           <Editable as="p" className="lead center reveal" multiline value={t.contactText} onCommit={onText('contactText')} />
           <div className="hero-ctas center reveal">
-            <Magnetic href="https://wa.me/5577998674715"><Editable value={t.contactWhats} onCommit={onText('contactWhats')} /></Magnetic>
-            <Magnetic href="https://instagram.com/luis.artsz" className="ghost">@luis.artsz</Magnetic>
+            <Magnetic href={`https://wa.me/${(t.heroPhone || '').replace(/\D/g, '').length >= 12 ? (t.heroPhone || '').replace(/\D/g, '') : '5577998674715'}`}><Editable value={t.contactWhats} onCommit={onText('contactWhats')} /></Magnetic>
+            <Magnetic href={`https://instagram.com/${(t.contactInsta || 'luis.artsz').replace(/^@/, '')}`} className="ghost"><Editable value={t.contactInsta} onCommit={onText('contactInsta')} /></Magnetic>
           </div>
-          <p className="contact-line reveal">+55 77 99867-4715 · @luis.artsz</p>
+          <Editable as="p" className="contact-line reveal" value={t.contactLine} onCommit={onText('contactLine')} />
         </section>
       </main>
 
       <footer className="footer">
-        <span>CREATIVE PORTFOLIO</span>
+        <Editable value={t.footerBrand} onCommit={onText('footerBrand')} />
         <Editable value={t.footer} onCommit={onText('footer')} />
-        <a href="/admin">Admin</a>
+        <a href="/admin"><Editable value={t.footerAdmin} onCommit={onText('footerAdmin')} /></a>
       </footer>
     </div>
   );
