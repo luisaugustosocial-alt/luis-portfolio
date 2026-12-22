@@ -442,3 +442,20 @@ html.skill-drag-lock body{touch-action:none;user-select:none;-webkit-user-select
 .editable-photo{position:relative}
 
 .edit-remove-card{margin-top:10px;background:none;border:1.5px solid #d33;color:#d33;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:700;cursor:pointer}
+
+/* Cortador de foto do admin */
+.crop-overlay{z-index:120}
+.crop-card{max-width:520px;width:100%}
+.crop-frame{position:relative;width:min(100%,440px);margin:6px auto 4px;overflow:hidden;border-radius:14px;border:2.5px solid var(--blue);background:#eaf2ff;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.crop-frame:active{cursor:grabbing}
+.crop-frame img{position:absolute;left:0;top:0;max-width:none;pointer-events:none}
+.crop-grid{position:absolute;inset:0;pointer-events:none;background:
+  linear-gradient(to right,transparent 33.3%,rgba(255,255,255,.55) 33.3%,rgba(255,255,255,.55) calc(33.3% + 1px),transparent calc(33.3% + 1px),transparent 66.6%,rgba(255,255,255,.55) 66.6%,rgba(255,255,255,.55) calc(66.6% + 1px),transparent calc(66.6% + 1px)),
+  linear-gradient(to bottom,transparent 33.3%,rgba(255,255,255,.55) 33.3%,rgba(255,255,255,.55) calc(33.3% + 1px),transparent calc(33.3% + 1px),transparent 66.6%,rgba(255,255,255,.55) 66.6%,rgba(255,255,255,.55) calc(66.6% + 1px),transparent calc(66.6% + 1px))}
+.crop-controls{display:flex;align-items:center;gap:18px;flex-wrap:wrap;justify-content:space-between;margin-top:10px}
+.crop-zoom{flex:1 1 180px;display:flex;align-items:center;gap:10px;font-weight:800;color:var(--blue)}
+.crop-zoom input{flex:1;accent-color:var(--blue);min-height:36px}
+.crop-preview{margin:0;background:#fff;padding:7px 7px 4px;border-radius:6px;box-shadow:0 10px 22px rgba(0,74,173,.28);transform:rotate(-2.5deg);text-align:center}
+.crop-preview-img{display:block;overflow:hidden;position:relative;border-radius:3px;background:#eaf2ff}
+.crop-preview-img img{position:absolute;left:0;top:0;max-width:none;pointer-events:none}
+.crop-preview figcaption{font-size:11px;font-weight:700;color:var(--blue);padding:4px 0 2px}

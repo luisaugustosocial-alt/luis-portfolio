@@ -3,6 +3,7 @@ let auth, db, firebaseReady = false;
 const fbReady = import('./firebase.js').then((m) => { auth = m.auth; db = m.db; firebaseReady = m.firebaseReady; });
 import { DEFAULT_PROJECTS, T, APPS, ESTIMATE_SERVICES } from './i18n.js';
 import App from './App.jsx';
+import Cropper from './Cropper.jsx';
 
 // Tradução automática a partir do português (endpoint gratuito, sem chave).
 // Se falhar, devolve o texto em português e marca a falha.
@@ -61,6 +62,7 @@ export default function Admin() {
   const [heroUrl, setHeroUrl] = useState('');
   const [dirtyProjects, setDirtyProjects] = useState(() => new Set());
   const [dirty, setDirty] = useState(false);
+  const [crop, setCrop] = useState(null); // {file, aspect, title, onDone} cortador de foto
 
   const [, force] = useState(0);
   useEffect(() => {
@@ -136,6 +138,17 @@ export default function Admin() {
     setBusy(false);
     return null;
   };
+
+  // Abre o cortador na proporção do lugar da foto; só sobe depois de confirmar.
+  const startCrop = (file, aspect, title, onDone) => {
+    if (!file) return;
+    setCrop({ file, aspect, title, onDone });
+  };
+  const cropper = crop && (
+    <Cropper file={crop.file} aspect={crop.aspect} title={crop.title}
+      onCancel={() => setCrop(null)}
+      onConfirm={(cropped) => { const done = crop.onDone; setCrop(null); done(cropped); }} />
+  );
 
   const saveProject = async (e) => {
     e.preventDefault(); setBusy(true); setError(''); setNotice('');
@@ -309,12 +322,12 @@ export default function Admin() {
       setProjects((cur) => cur.map((pr) => (pr.id === id ? { ...pr, [field]: { ...pr[field], pt: value } } : pr)));
       setDirtyProjects((cur) => new Set(cur).add(id)); markDirty();
     },
-    onProjectImage: async (pr, file) => {
-      const url = await uploadImage(file, () => {});
+    onProjectImage: (pr, file) => startCrop(file, 4 / 3.1, 'foto do projeto', async (cropped) => {
+      const url = await uploadImage(cropped, () => {});
       if (!url) return;
       setProjects((cur) => cur.map((x) => (x.id === pr.id ? { ...x, image: url } : x)));
       setDirtyProjects((cur) => new Set(cur).add(pr.id)); markDirty();
-    },
+    }),
     heroImages,
     siteImages,
     skills,
@@ -371,7 +384,7 @@ export default function Admin() {
       <label>Imagem (upload pro ImageKit)
         <span className="file-picker">
           <span>{form.image ? 'Trocar imagem' : 'Escolher imagem'}</span>
-          <input type="file" accept="image/*" onChange={(e) => uploadImage(e.target.files[0])} />
+          <input type="file" accept="image/*" onChange={(e) => { startCrop(e.target.files[0], 4 / 3.1, 'foto do projeto', (f) => uploadImage(f)); e.target.value = ''; }} />
         </span>
       </label>
       {form.image && <img className="admin-preview" src={form.image} alt="Prévia" />}
@@ -444,6 +457,7 @@ export default function Admin() {
           </div>
         )}
         <App editor={editorHandlers} />
+        {cropper}
         {heroModal !== null && (
           <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="Trocar foto"
             onClick={(e) => { if (e.target === e.currentTarget) setHeroModal(null); }}>
@@ -463,7 +477,7 @@ export default function Admin() {
                 <label>Enviar foto nova
                   <span className="file-picker">
                     <span>{heroUrl ? 'Trocar imagem' : 'Escolher imagem'}</span>
-                    <input type="file" accept="image/*" onChange={(e) => uploadImage(e.target.files[0], (url) => setHeroUrl(url))} />
+                    <input type="file" accept="image/*" onChange={(e) => { startCrop(e.target.files[0], 4 / 4.4, 'foto da polaroid', (f) => uploadImage(f, (url) => setHeroUrl(url))); e.target.value = ''; }} />
                   </span>
                 </label>
                 {heroUrl && <img className="admin-preview" src={heroUrl} alt="Prévia da nova foto" />}
@@ -564,6 +578,7 @@ export default function Admin() {
           <button className="btn" disabled={busy}>{busy ? 'Salvando e traduzindo…' : 'Salvar textos e valores'}</button>
         </form>
       </section>
+      {cropper}
     </div>
   );
 }
