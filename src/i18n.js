@@ -12,7 +12,7 @@ export const LANGS = [
 export const T = {
   pt: {
     navProjects: 'Projetos', navAbout: 'Sobre', navSkills: 'Habilidades', navExperience: 'Experiência', navContact: 'Contato',
-    heroKicker: 'LUÍS AUGUSTO', sealYear: '', heroTitle: 'PORTFOLIO', heroTitle2: 'CRIATIVO',
+    heroKicker: 'LUÍS AUGUSTO', sealYear: '', heroTitle: 'PORTFÓLIO', heroTitle2: 'CRIATIVO',
     heroRole: 'Designer, videomaker e publicitário',
     heroSub: 'Comunicação política e institucional, design gráfico, vídeo e sites — com identidade, estratégia e aquele toque que faz parar o scroll.',
     heroCta: 'Ver projetos', heroCta2: 'Vamos trabalhar juntos',

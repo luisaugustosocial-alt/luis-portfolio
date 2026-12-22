@@ -71,8 +71,8 @@ html.reveal-armed .reveal:not(.in){opacity:0;transform:translateY(26px)}
 }
 .kicker{letter-spacing:.38em;font-weight:700;font-size:clamp(12px,2.6vw,19px);margin-bottom:8px;text-indent:.38em;white-space:nowrap}
 .hero-title{font-size:clamp(32px,11.2vw,168px);line-height:.95;display:flex;flex-direction:column;align-items:center}
-/* Composição da capa do Canva: 1ª linha bem grande, 2ª bem menor e deslocada p/ direita */
-.hero-title .outline{color:var(--blue);-webkit-text-fill-color:var(--blue);font-size:.44em;line-height:1;margin-top:.14em;transform:translateX(24%)}
+/* Composição da capa do Canva: 1ª linha bem grande, 2ª bem menor, sempre centralizadas */
+.hero-title .outline{color:var(--blue);-webkit-text-fill-color:var(--blue);font-size:.44em;line-height:1;margin-top:.14em}
 .role{font-family:'Slackey',cursive;font-size:clamp(17px,4.4vw,34px);margin-top:22px;transform:rotate(-1deg);line-height:1.25;padding:0 6px}
 .sub{max-width:640px;margin:16px auto 0;font-size:clamp(15px,2.4vw,18px);line-height:1.55;color:var(--ink)}
 .hero-ctas{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:30px}

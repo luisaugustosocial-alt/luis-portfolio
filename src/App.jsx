@@ -190,6 +190,8 @@ export default function App({ editor = null }) {
   const [fxQuery, setFxQuery] = useState('');
   const effLang = editing ? 'pt' : lang;
   const t = editing ? { ...T.pt, ...editor.textsPt } : { ...T[lang], ...(texts[lang] || {}) };
+  // Acento do título em PT mesmo se o texto salvo no admin estiver sem acento.
+  if (effLang === 'pt' && typeof t.heroTitle === 'string' && t.heroTitle.trim().toUpperCase() === 'PORTFOLIO') t.heroTitle = 'PORTFÓLIO';
   const onText = (key) => (editing ? (v) => editor.onText(key, v) : undefined);
   const Title = ({ k, className = '' }) => (editing
     ? <Editable value={t[k]} onCommit={onText(k)} className={`chunky ${className}`} />
