@@ -300,80 +300,145 @@ export default function App({ editor = null }) {
   const skillsList = editing ? editor.skills : (Array.isArray(texts.skills) && texts.skills.length ? texts.skills : defaultSkills);
   const defaultExps = [1, 2].map((n) => ({ id: `exp${n}`, title: { pt: T.pt[`exp${n}Title`], en: T.en[`exp${n}Title`], es: T.es[`exp${n}Title`], fr: T.fr[`exp${n}Title`], zh: T.zh[`exp${n}Title`], sw: T.sw[`exp${n}Title`] }, period: { pt: T.pt[`exp${n}Period`], en: T.en[`exp${n}Period`], es: T.es[`exp${n}Period`], fr: T.fr[`exp${n}Period`], zh: T.zh[`exp${n}Period`], sw: T.sw[`exp${n}Period`] }, text: { pt: T.pt[`exp${n}Text`], en: T.en[`exp${n}Text`], es: T.es[`exp${n}Text`], fr: T.fr[`exp${n}Text`], zh: T.zh[`exp${n}Text`], sw: T.sw[`exp${n}Text`] } }));
   const expsList = editing ? editor.experiences : (Array.isArray(texts.experiences) && texts.experiences.length ? texts.experiences : defaultExps);
-  // Arrastar caixinha de habilidade: ela "levanta" (sombra/escala/inclinação),
-  // segue o dedo/mouse, as outras deslizam abrindo espaço (FLIP) e ao soltar
-  // ela pousa com transição suave. Só os seis pontinhos, sem texto.
-  const dragSkill = useRef(null); // {id, grabX, grabY, pointerX, pointerY, baseX, baseY}
-  const flipRects = useRef(null);
-  const [dragPos, setDragPos] = useState(null); // {id, x, y, settling}
-  const cardEl = (id) => document.querySelector(`[data-skill="${CSS.escape(id)}"]`);
+  // Arrastar caixinha de habilidade: só os seis pontinhos, sem texto.
+  // Implementação robusta (a anterior bugava no toque): listeners na JANELA
+  // (reordenar move o nó no DOM e o navegador cancela o pointer capture do
+  // elemento), transform direto no DOM sem setState por movimento, posições
+  // de slot por offset (sem transform) com histerese no meio da caixinha
+  // alvo, FLIP das outras via WAAPI e página travada durante o arrastar.
+  const dragSkill = useRef(null);
+  const skillsRef = useRef(skillsList);
+  skillsRef.current = skillsList;
+  const editorRef = useRef(editor);
+  editorRef.current = editor;
   const onSkillDragStart = (e, id) => {
-    const el = cardEl(id); if (!el) return;
+    if (!editing || dragSkill.current) return;
+    const el = document.querySelector(`[data-skill="${CSS.escape(id)}"]`);
+    if (!el) return;
     e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    const grid = el.parentElement;
     const r = el.getBoundingClientRect();
-    dragSkill.current = { id, grabX: e.clientX - r.left, grabY: e.clientY - r.top, pointerX: e.clientX, pointerY: e.clientY, baseX: r.left, baseY: r.top };
-    setDragPos({ id, x: 0, y: 0, settling: false });
+    const d = {
+      id, el, grid, pointerId: e.pointerId,
+      grabX: e.clientX - r.left, grabY: e.clientY - r.top,
+      pointerX: e.clientX, pointerY: e.clientY,
+      order: skillsRef.current.map((x) => x.id),
+      cleanup: null,
+    };
+    dragSkill.current = d;
+    el.classList.add('dragging');
+    el.style.zIndex = '30';
+    document.documentElement.classList.add('skill-drag-lock');
+    const slotOf = (node) => {
+      // Posição de layout (sem transform) relativa à grade.
+      const docPos = (start) => {
+        let x = 0; let y = 0; let n = start;
+        while (n) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; }
+        return { x, y };
+      };
+      const a = docPos(node); const b = docPos(grid);
+      const g = grid.getBoundingClientRect();
+      return { left: g.left + (a.x - b.x), top: g.top + (a.y - b.y), width: node.offsetWidth, height: node.offsetHeight };
+    };
+    const paint = () => {
+      const slot = slotOf(el);
+      const x = d.pointerX - d.grabX - slot.left;
+      const y = d.pointerY - d.grabY - slot.top;
+      el.style.setProperty('transform', `translate(${x}px, ${y}px) rotate(1.6deg) scale(1.035)`, 'important');
+    };
+    const flipOthers = (before) => {
+      document.querySelectorAll('[data-skill]').forEach((node) => {
+        if (node.dataset.skill === id) return;
+        const prev = before[node.dataset.skill];
+        if (!prev) return;
+        const slot = slotOf(node);
+        const dx = prev.left - slot.left; const dy = prev.top - slot.top;
+        if (!dx && !dy) return;
+        node.getAnimations().forEach((a) => a.cancel());
+        node.animate(
+          [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0px, 0px)' }],
+          { duration: 280, easing: 'cubic-bezier(.2,.9,.3,1.15)' },
+        );
+      });
+    };
+    const onMove = (ev) => {
+      if (ev.pointerId !== d.pointerId) return;
+      ev.preventDefault();
+      d.pointerX = ev.clientX; d.pointerY = ev.clientY;
+      paint();
+      // Índice alvo: centro da arrastada cruzando o meio da caixinha vizinha.
+      const slot = slotOf(el);
+      const cx = ev.clientX - d.grabX + slot.width / 2;
+      const cy = ev.clientY - d.grabY + slot.height / 2;
+      const nodes = [...document.querySelectorAll('[data-skill]')];
+      let target = d.order.indexOf(id);
+      nodes.forEach((node, i) => {
+        if (node.dataset.skill === id) return;
+        const s2 = slotOf(node);
+        const horizontal = Math.abs(s2.top - slot.top) < s2.height / 2 && s2.left !== slot.left;
+        if (horizontal) {
+          if (s2.left > slot.left && cx > s2.left + s2.width / 2) target = Math.max(target, i);
+          if (s2.left < slot.left && cx < s2.left + s2.width / 2) target = Math.min(target, i);
+        } else {
+          if (s2.top > slot.top && cy > s2.top + s2.height / 2) target = Math.max(target, i);
+          if (s2.top < slot.top && cy < s2.top + s2.height / 2) target = Math.min(target, i);
+        }
+      });
+      const from = d.order.indexOf(id);
+      if (target !== from) {
+        const before = {};
+        nodes.forEach((node) => { before[node.dataset.skill] = slotOf(node); });
+        d.order.splice(from, 1);
+        d.order.splice(target, 0, id);
+        d.pendingFlip = before;
+        editorRef.current.onSkillsOrder([...d.order]);
+      }
+    };
+    const onEnd = (ev) => {
+      if (ev.pointerId !== d.pointerId) return;
+      cleanup();
+      dragSkill.current = null;
+      document.documentElement.classList.remove('skill-drag-lock');
+      el.classList.remove('dragging');
+      el.classList.add('drag-settle');
+      const from = el.style.transform || 'translate(0px,0px)';
+      el.style.removeProperty('transform');
+      const anim = el.animate(
+        [{ transform: from }, { transform: 'translate(0px, 0px) rotate(0deg) scale(1)' }],
+        { duration: 300, easing: 'cubic-bezier(.2,.9,.3,1.25)' },
+      );
+      const done = () => { el.classList.remove('drag-settle'); el.style.zIndex = ''; };
+      anim.onfinish = done; anim.oncancel = done;
+      setTimeout(done, 400);
+    };
+    const cleanup = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onEnd);
+      window.removeEventListener('pointercancel', onEnd);
+    };
+    d.cleanup = cleanup;
+    d.paint = paint;
+    d.flipOthers = flipOthers;
+    window.addEventListener('pointermove', onMove, { passive: false });
+    window.addEventListener('pointerup', onEnd);
+    window.addEventListener('pointercancel', onEnd);
+    paint();
   };
-  const onSkillDragMove = (e) => {
-    const d = dragSkill.current;
-    if (!editing || !d) return;
-    d.pointerX = e.clientX; d.pointerY = e.clientY;
-    setDragPos({ id: d.id, x: e.clientX - d.grabX - d.baseX, y: e.clientY - d.grabY - d.baseY, settling: false });
-    // Qual caixinha está sob o centro da arrastada?
-    let over = null;
-    document.querySelectorAll('[data-skill]').forEach((el) => {
-      if (el.dataset.skill === d.id) return;
-      const r = el.getBoundingClientRect();
-      if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) over = el.dataset.skill;
-    });
-    if (over) {
-      const ids = skillsList.map((x) => x.id);
-      const from = ids.indexOf(d.id); const to = ids.indexOf(over);
-      if (from < 0 || to < 0 || from === to) return;
-      // Guarda as posições atuais para o FLIP das outras caixinhas.
-      flipRects.current = {};
-      document.querySelectorAll('[data-skill]').forEach((el) => { flipRects.current[el.dataset.skill] = el.getBoundingClientRect(); });
-      ids.splice(from, 1); ids.splice(to, 0, d.id);
-      editor.onSkillsOrder(ids);
-    }
-  };
-  const onSkillDragEnd = () => {
-    const d = dragSkill.current;
-    if (!d) return;
-    dragSkill.current = null;
-    setDragPos({ id: d.id, x: 0, y: 0, settling: true });
-    setTimeout(() => setDragPos((cur) => (cur && cur.id === d.id ? null : cur)), 320);
-  };
-  // Depois de reordenar: a arrastada continua sob o dedo e as outras deslizam.
+  // Logo após reordenar (antes do browser pintar): a arrastada continua sob
+  // o dedo sem pular um frame, e as outras deslizam abrindo espaço.
   const skillsOrderKey = skillsList.map((x) => x.id).join('|');
   useLayoutEffect(() => {
     const d = dragSkill.current;
-    if (!d || !flipRects.current) return;
-    const prev = flipRects.current; flipRects.current = null;
-    document.querySelectorAll('[data-skill]').forEach((el) => {
-      const id = el.dataset.skill; const p = prev[id]; if (!p) return;
-      const r = el.getBoundingClientRect();
-      if (id === d.id) {
-        // Nova base no grid (sem o deslocamento atual): mantém sob o dedo.
-        d.baseX = r.left - (d.pointerX - d.grabX - d.baseX);
-        d.baseY = r.top - (d.pointerY - d.grabY - d.baseY);
-        setDragPos({ id, x: d.pointerX - d.grabX - d.baseX, y: d.pointerY - d.grabY - d.baseY, settling: false });
-      } else {
-        const dx = p.left - r.left; const dy = p.top - r.top;
-        if (!dx && !dy) return;
-        el.style.setProperty('--flip-x', `${dx}px`);
-        el.style.setProperty('--flip-y', `${dy}px`);
-        el.classList.add('flip-anim');
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-          el.style.setProperty('--flip-x', '0px');
-          el.style.setProperty('--flip-y', '0px');
-          setTimeout(() => el.classList.remove('flip-anim'), 300);
-        }));
-      }
-    });
+    if (!d || !d.pendingFlip) return;
+    const before = d.pendingFlip; d.pendingFlip = null;
+    d.paint();
+    d.flipOthers(before);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [skillsOrderKey]);
+  useEffect(() => () => {
+    if (dragSkill.current?.cleanup) dragSkill.current.cleanup();
+    document.documentElement.classList.remove('skill-drag-lock');
+  }, []);
   const apps = editing ? editor.apps : (Array.isArray(texts.apps) && texts.apps.length ? texts.apps : APPS);
   const shownProjects = editing ? (editor.projects.length ? editor.projects : DEFAULT_PROJECTS) : projects;
   const realProjects = !editing || editor.projects.length > 0;
@@ -549,14 +614,11 @@ export default function App({ editor = null }) {
           <div className="cards">
             {skillsList.map((sk, i) => (
               <article key={sk.id} data-skill={sk.id}
-                className={`card reveal ${dragPos && dragPos.id === sk.id ? (dragPos.settling ? 'drag-settle' : 'dragging') : ''}`}
-                style={{ '--tilt': `${(i % 3 - 1) * 1.2}deg`, ...(dragPos && dragPos.id === sk.id ? { '--drag-x': `${dragPos.x}px`, '--drag-y': `${dragPos.y}px` } : {}) }}>
+                className="card reveal"
+                style={{ '--tilt': `${(i % 3 - 1) * 1.2}deg` }}>
                 {editing && (
                   <span className="drag-handle" title="Arraste para mudar de lugar" aria-label="Arraste para mudar de lugar"
-                    onPointerDown={(e) => onSkillDragStart(e, sk.id)}
-                    onPointerMove={onSkillDragMove}
-                    onPointerUp={onSkillDragEnd}
-                    onPointerCancel={onSkillDragEnd}>⠿</span>
+                    onPointerDown={(e) => onSkillDragStart(e, sk.id)}>⠿</span>
                 )}
                 <span className="card-num">{String(i + 1).padStart(2, '0')}</span>
                 <Editable as="h3" value={editing ? sk.title : pick(sk.title)} onCommit={editing ? (v) => editor.onSkillField(sk.id, 'title', v) : undefined} />
