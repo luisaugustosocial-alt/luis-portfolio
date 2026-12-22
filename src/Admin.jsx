@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 let auth, db, firebaseReady = false;
 const fbReady = import('./firebase.js').then((m) => { auth = m.auth; db = m.db; firebaseReady = m.firebaseReady; });
 import { DEFAULT_PROJECTS, T, APPS, ESTIMATE_SERVICES } from './i18n.js';
-import App from './App.jsx';
+import App, { writeContentCache } from './App.jsx';
 import Cropper from './Cropper.jsx';
 
 // Tradução automática a partir do português (endpoint gratuito, sem chave).
@@ -80,10 +80,13 @@ export default function Admin() {
   const load = async () => {
     const { collection, getDocs, doc, getDoc, query, orderBy } = await import('firebase/firestore');
     const snap = await getDocs(query(collection(db, 'projects'), orderBy('order')));
-    setProjects(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+    const loadedProjects = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    setProjects(loadedProjects);
+    writeContentCache({ projects: loadedProjects });
     const s = await getDoc(doc(db, 'settings', 'texts'));
     if (s.exists()) {
       const data = s.data();
+      writeContentCache({ texts: data });
       if (data.pt) setTextsPt((cur) => ({ ...cur, ...data.pt }));
       if (Array.isArray(data.heroImages)) setHeroImages([0, 1, 2].map((i) => (typeof data.heroImages[i] === 'string' ? data.heroImages[i] : '')));
       if (Array.isArray(data.skills) && data.skills.length) setSkills(data.skills.map((x) => ({ id: x.id, title: x.title?.pt || '', text: x.text?.pt || '' })));
@@ -278,7 +281,9 @@ export default function Admin() {
         expsOut.push({ id: ex.id, title: await trField(ex.title, dt.pt, dt.all), period: await trField(ex.period, dp.pt, dp.all), text: await trField(ex.text, dx.pt, dx.all) });
       }
       const apps = appsText.split(',').map((a) => a.trim()).filter(Boolean);
-      await setDoc(doc(db, 'settings', 'texts'), { ...byLang, apps, services: servicesOut, heroImages, siteImages, skills: skillsOut, experiences: expsOut }, { merge: true });
+      const savedTexts = { ...byLang, apps, services: servicesOut, heroImages, siteImages, skills: skillsOut, experiences: expsOut };
+      await setDoc(doc(db, 'settings', 'texts'), savedTexts, { merge: true });
+      writeContentCache({ texts: savedTexts });
       setDirty(false);
       setNotice(allOk ? 'Textos e valores salvos e traduzidos automaticamente ✓' : 'Salvo ✓, mas a tradução automática falhou em algum trecho — ficou em português lá. Salve de novo mais tarde pra retraduzir.');
     } catch (err) { setError(err.message); }
@@ -372,6 +377,7 @@ export default function Admin() {
           });
         }
         setDirtyProjects(new Set());
+        writeContentCache({ projects });
       }
       await saveTexts();
       setNotice('Tudo salvo e traduzido automaticamente ✓ Já está no site.');

@@ -149,6 +149,46 @@ function completeServices(list) {
   });
 }
 
+// Cache local da última versão conhecida do Firestore: ao reabrir o site,
+// ele já nasce com as fotos/textos atuais salvos, sem piscar o conteúdo
+// padrão embutido enquanto o Firestore responde.
+const CONTENT_CACHE_KEY = 'luis-portfolio-content-v1';
+export function readContentCache() {
+  try {
+    const c = JSON.parse(localStorage.getItem(CONTENT_CACHE_KEY) || 'null');
+    return c && typeof c === 'object' ? c : null;
+  } catch { return null; }
+}
+export function writeContentCache(patch) {
+  try {
+    const cur = readContentCache() || {};
+    localStorage.setItem(CONTENT_CACHE_KEY, JSON.stringify({ ...cur, ...patch }));
+  } catch { /* sem cache: o placeholder segura o flash */ }
+}
+
+// Foto que só aparece quando a imagem CERTA já carregou: antes disso mostra
+// um placeholder neutro na identidade (nunca a foto antiga/padrão). Se a
+// foto trocar com o site aberto, a atual fica até a nova terminar de baixar.
+function Photo({ src, alt = '', ready = true, loading }) {
+  const [shownSrc, setShownSrc] = useState(null);
+  useEffect(() => {
+    if (!ready || !src) return undefined;
+    let alive = true;
+    const img = new Image();
+    const done = () => { if (alive) setShownSrc(src); };
+    img.onload = done;
+    img.onerror = done; // erro: mostra o img mesmo assim (fallback do navegador)
+    img.src = src;
+    if (img.complete && img.naturalWidth) done();
+    const safety = setTimeout(done, 4000); // nunca trava no placeholder
+    return () => { alive = false; clearTimeout(safety); };
+  }, [src, ready]);
+  if (!ready || !shownSrc) {
+    return <div className="photo-wait" aria-hidden="true"><span>✦</span></div>;
+  }
+  return <img src={shownSrc} alt={alt} loading={loading} draggable={false} className="photo-in" />;
+}
+
 function Magnetic({ children, href, className = '', external = false }) {
   const ref = useRef(null);
   const onMove = (e) => {
@@ -178,8 +218,12 @@ export default function App({ editor = null }) {
   const editing = !!editor;
   const [lang, setLang] = useState(() => localStorage.getItem('luis-portfolio-lang') || 'pt');
   const [langOpen, setLangOpen] = useState(false);
-  const [projects, setProjects] = useState(DEFAULT_PROJECTS);
-  const [texts, setTexts] = useState({});
+  // Nasce com a última versão conhecida (cache local); sem cache, as fotos
+  // esperam o Firestore atrás de placeholder — nunca mostram a antiga.
+  const [initialCache] = useState(() => (editing ? null : readContentCache()));
+  const [projects, setProjects] = useState(() => (initialCache?.projects?.length ? completeProjects(initialCache.projects) : DEFAULT_PROJECTS));
+  const [texts, setTexts] = useState(() => initialCache?.texts || {});
+  const [contentReady, setContentReady] = useState(editing || Boolean(initialCache?.texts && initialCache?.projects));
   const [estSelected, setEstSelected] = useState([]);
   const [estName, setEstName] = useState('');
   const [estPhone, setEstPhone] = useState('');
@@ -242,26 +286,47 @@ export default function App({ editor = null }) {
   // Leitura em tempo real: projeto/texto salvo no admin aparece no site
   // aberto sem precisar recarregar a página.
   useEffect(() => {
+    if (editing) return undefined;
     let unsubs = [];
     let cancelled = false;
+    // As fotos só são reveladas quando textos E projetos já responderam
+    // (ou no timeout de segurança, pra página nunca travar no placeholder).
+    const arrived = { texts: false, projects: false };
+    const checkReady = () => { if (!cancelled && arrived.texts && arrived.projects) setContentReady(true); };
+    const safety = setTimeout(() => { if (!cancelled) setContentReady(true); }, 5000);
     (async () => {
       try {
-        const { db, firebaseReady } = await import('./firebase.js');
-        if (!firebaseReady || !db || cancelled) return;
-        const { collection, doc, query, orderBy, onSnapshot } = await import('firebase/firestore');
+        const [{ db, firebaseReady }, { collection, doc, query, orderBy, onSnapshot }] = await Promise.all([
+          import('./firebase.js'), import('firebase/firestore'),
+        ]);
+        if (!firebaseReady || !db || cancelled) { setContentReady(true); return; }
         unsubs.push(onSnapshot(
           query(collection(db, 'projects'), orderBy('order')),
-          (snap) => { if (!snap.empty) setProjects(completeProjects(snap.docs.map((d) => ({ id: d.id, ...d.data() })))); },
-          () => { /* fallback: conteúdo padrão */ },
+          (snap) => {
+            // O 1º snapshot pode vir do cache vazio do SDK: só conta o do servidor.
+            if (!snap.metadata.fromCache) arrived.projects = true;
+            if (!snap.empty) {
+              const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+              setProjects(completeProjects(list));
+              writeContentCache({ projects: list });
+            }
+            checkReady();
+          },
+          () => { /* erro de conexão: quem libera é o timeout de segurança */ },
         ));
         unsubs.push(onSnapshot(
           doc(db, 'settings', 'texts'),
-          (s) => { if (s.exists()) setTexts(s.data()); },
-          () => { /* fallback: conteúdo padrão */ },
+          (s) => {
+            if (!s.metadata.fromCache) arrived.texts = true;
+            if (s.exists()) { setTexts(s.data()); writeContentCache({ texts: s.data() }); }
+            checkReady();
+          },
+          () => { /* idem */ },
         ));
-      } catch { /* fallback: conteúdo padrão */ }
+      } catch { if (!cancelled) setContentReady(true); }
     })();
-    return () => { cancelled = true; unsubs.forEach((u) => u()); };
+    return () => { cancelled = true; clearTimeout(safety); unsubs.forEach((u) => u()); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const pick = (field) => (typeof field === 'string' ? field : field?.[effLang] || field?.pt || '');
@@ -515,7 +580,7 @@ export default function App({ editor = null }) {
                 title={editing ? 'Clique duas vezes para trocar esta foto' : undefined}
                 onClick={editing ? () => onHeroPhotoTap(i) : undefined}
                 onDoubleClick={editing ? () => editor.onHeroImageEdit(i) : undefined}>
-                <img src={src} alt="" draggable={false} />
+                <Photo src={src} ready={contentReady} />
                 {editing && <figcaption className="photo-edit-badge">2× clique p/ trocar</figcaption>}
               </figure>
             ))}
@@ -562,7 +627,7 @@ export default function App({ editor = null }) {
             {shownProjects.map((p, i) => (
               <article key={p.id} className={`project reveal ${i % 2 ? 'flip' : ''}`}>
                 <figure className="polaroid big">
-                  <img src={p.image} alt={pick(p.title)} loading="lazy" />
+                  <Photo src={p.image} alt={pick(p.title)} ready={contentReady} loading="lazy" />
                   <figcaption><Editable value={t.projectLabel} onCommit={onText('projectLabel')} /> {String(i + 1).padStart(2, '0')}</figcaption>
                 </figure>
                 <div className="project-info">
@@ -587,7 +652,7 @@ export default function App({ editor = null }) {
         <section id="sobre" className="section split">
           <figure className={`polaroid reveal ${editing ? 'editable-photo' : ''}`} title={editing ? 'Clique duas vezes para trocar esta foto' : undefined}
             onDoubleClick={editing ? () => editor.onSiteImageEdit('about') : undefined} onClick={editing ? () => onHeroPhotoTap('about') : undefined}>
-            <img src={aboutImg} alt="Mesa de trabalho de Luís" loading="lazy" />
+            <Photo src={aboutImg} alt="Mesa de trabalho de Luís" ready={contentReady} loading="lazy" />
             {editing && <span className="photo-edit-badge">2× clique p/ trocar</span>}
             <figcaption><Editable value={t.aboutPhotoCaption} onCommit={onText('aboutPhotoCaption')} /></figcaption></figure>
           <div>
@@ -604,7 +669,7 @@ export default function App({ editor = null }) {
           </div>
           <figure className={`polaroid reveal ${editing ? 'editable-photo' : ''}`} title={editing ? 'Clique duas vezes para trocar esta foto' : undefined}
             onDoubleClick={editing ? () => editor.onSiteImageEdit('education') : undefined} onClick={editing ? () => onHeroPhotoTap('education') : undefined}>
-            <img src={educationImg} alt="UFOB" loading="lazy" />
+            <Photo src={educationImg} alt="UFOB" ready={contentReady} loading="lazy" />
             {editing && <span className="photo-edit-badge">2× clique p/ trocar</span>}
             <figcaption><Editable value={t.educationPhotoCaption} onCommit={onText('educationPhotoCaption')} /></figcaption></figure>
         </section>

@@ -97,6 +97,16 @@ html.reveal-armed .reveal:not(.in){opacity:0;transform:translateY(26px)}
   position:relative;flex:0 1 240px;
 }
 .polaroid img{width:100%;height:100%;object-fit:cover;border-radius:3px;aspect-ratio:4/4.4}
+/* Placeholder enquanto a foto certa carrega (nunca mostra a antiga) */
+.photo-wait{width:100%;aspect-ratio:4/4.4;border-radius:3px;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(115deg,#dbe9fb 30%,#f2f7fe 50%,#dbe9fb 70%);background-size:220% 100%;
+  animation:photo-wait-shimmer 1.4s ease-in-out infinite}
+.photo-wait span{color:var(--blue);opacity:.45;font-size:26px;animation:photo-wait-pulse 1.4s ease-in-out infinite}
+.polaroid.big .photo-wait{aspect-ratio:4/3.1}
+@keyframes photo-wait-shimmer{from{background-position:110% 0}to{background-position:-110% 0}}
+@keyframes photo-wait-pulse{0%,100%{transform:scale(1);opacity:.35}50%{transform:scale(1.18);opacity:.6}}
+img.photo-in{animation:photo-in .4s ease both}
+@keyframes photo-in{from{opacity:0}to{opacity:1}}
 .polaroid figcaption{
   position:absolute;left:0;right:0;bottom:7px;text-align:center;
   font-family:'Slackey',cursive;font-size:13px;color:var(--blue);
