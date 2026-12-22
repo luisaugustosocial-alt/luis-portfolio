@@ -63,6 +63,7 @@ export default function Admin() {
   const [dirtyProjects, setDirtyProjects] = useState(() => new Set());
   const [dirty, setDirty] = useState(false);
   const [crop, setCrop] = useState(null); // {file, aspect, title, onDone} cortador de foto
+  const [uploading, setUploading] = useState(false); // enviando imagem pro ImageKit
 
   const [, force] = useState(0);
   useEffect(() => {
@@ -113,7 +114,8 @@ export default function Admin() {
 
   const uploadImage = async (file, onDone) => {
     if (!file || !user) return null;
-    setBusy(true); setError('');
+    setBusy(true); setUploading(true); setError('');
+    setNotice('Enviando a imagem… espera um pouquinho.');
     try {
       const token = await user.getIdToken();
       const authRes = await fetch('/api/imagekit-auth', { headers: { Authorization: `Bearer ${token}` } });
@@ -131,11 +133,11 @@ export default function Admin() {
       const data = await up.json();
       if (!up.ok || !data.url) throw new Error(data.message || 'Upload falhou.');
       if (onDone) onDone(data.url); else setForm((f) => ({ ...f, image: data.url }));
-      setNotice('Imagem enviada pro ImageKit ✓');
-      setBusy(false);
+      setNotice('Imagem enviada e aplicada ✓ Confira na prévia e salve para publicar.');
+      setBusy(false); setUploading(false);
       return data.url;
-    } catch (err) { setError(err.message); }
-    setBusy(false);
+    } catch (err) { setNotice(''); setError(`A imagem não subiu: ${err.message} Tenta de novo.`); }
+    setBusy(false); setUploading(false);
     return null;
   };
 
@@ -148,6 +150,9 @@ export default function Admin() {
     <Cropper file={crop.file} aspect={crop.aspect} title={crop.title}
       onCancel={() => setCrop(null)}
       onConfirm={(cropped) => { const done = crop.onDone; setCrop(null); done(cropped); }} />
+  );
+  const uploadToast = uploading && (
+    <div className="upload-toast" role="status">Enviando a imagem…</div>
   );
 
   const saveProject = async (e) => {
@@ -387,10 +392,11 @@ export default function Admin() {
           <input type="file" accept="image/*" onChange={(e) => { startCrop(e.target.files[0], 4 / 3.1, 'foto do projeto', (f) => uploadImage(f)); e.target.value = ''; }} />
         </span>
       </label>
+      {uploading && <p className="admin-hint">Enviando a imagem… espera ela aparecer aqui antes de salvar.</p>}
       {form.image && <img className="admin-preview" src={form.image} alt="Prévia" />}
       <label>Ou URL da imagem<input value={form.image} onChange={(e) => setForm({ ...form, image: e.target.value })} /></label>
       <div className="admin-actions">
-        <button className="btn" disabled={busy}>{busy ? 'Salvando…' : 'Salvar projeto'}</button>
+        <button className="btn" disabled={busy}>{uploading ? 'Enviando imagem…' : busy ? 'Salvando…' : 'Salvar projeto'}</button>
         <button type="button" className="btn ghost" onClick={() => { setProjectModal(false); setForm(emptyProject()); setEditingId(null); }}>Cancelar</button>
       </div>
     </form>
@@ -458,6 +464,7 @@ export default function Admin() {
         )}
         <App editor={editorHandlers} />
         {cropper}
+        {uploadToast}
         {heroModal !== null && (
           <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="Trocar foto"
             onClick={(e) => { if (e.target === e.currentTarget) setHeroModal(null); }}>
@@ -477,13 +484,25 @@ export default function Admin() {
                 <label>Enviar foto nova
                   <span className="file-picker">
                     <span>{heroUrl ? 'Trocar imagem' : 'Escolher imagem'}</span>
-                    <input type="file" accept="image/*" onChange={(e) => { startCrop(e.target.files[0], 4 / 4.4, 'foto da polaroid', (f) => uploadImage(f, (url) => setHeroUrl(url))); e.target.value = ''; }} />
+                    <input type="file" accept="image/*" onChange={(e) => {
+                      const target = heroModal;
+                      startCrop(e.target.files[0], 4 / 4.4, 'foto da polaroid', (f) => uploadImage(f, (url) => {
+                        // Aplica na hora no lugar certo (antes a foto caía num campo
+                        // escondido do pop-up e não aparecia em lugar nenhum).
+                        if (typeof target === 'string') setSiteImages((cur) => ({ ...cur, [target]: url }));
+                        else setHeroImages((cur) => cur.map((u, j) => (j === target ? url : u)));
+                        setHeroUrl(url); markDirty(); setHeroModal(null);
+                        setNotice('Foto aplicada ✓ Já aparece no site aqui no editor — toque em "Salvar alterações" para publicar.');
+                      }));
+                      e.target.value = '';
+                    }} />
                   </span>
                 </label>
+                {uploading && <p className="admin-hint">Enviando a imagem…</p>}
                 {heroUrl && <img className="admin-preview" src={heroUrl} alt="Prévia da nova foto" />}
                 <label>Ou URL da imagem<input value={heroUrl} onChange={(e) => setHeroUrl(e.target.value)} placeholder="https://…" /></label>
                 <div className="admin-actions">
-                  <button className="btn" disabled={busy}>{busy ? 'Enviando…' : 'Usar esta foto'}</button>
+                  <button className="btn" disabled={busy}>{uploading ? 'Enviando imagem…' : 'Usar esta foto'}</button>
                   <button type="button" className="btn ghost" onClick={() => setHeroModal(null)}>Cancelar</button>
                 </div>
               </form>
@@ -579,6 +598,7 @@ export default function Admin() {
         </form>
       </section>
       {cropper}
+      {uploadToast}
     </div>
   );
 }

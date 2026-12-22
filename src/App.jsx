@@ -573,7 +573,7 @@ export default function App({ editor = null }) {
                     <div className="edit-card-actions">
                       <button type="button" onClick={() => editor.onEditProject(p)}>Editar no pop-up</button>
                       <label className="edit-file-btn">Trocar imagem
-                        <input type="file" accept="image/*" onChange={(e) => editor.onProjectImage(p, e.target.files[0])} />
+                        <input type="file" accept="image/*" onChange={(e) => { editor.onProjectImage(p, e.target.files[0]); e.target.value = ''; }} />
                       </label>
                       <button type="button" className="danger" onClick={() => editor.onDeleteProject(p)}>Excluir</button>
                     </div>

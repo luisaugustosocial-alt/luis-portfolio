@@ -9,6 +9,8 @@ export default function Cropper({ file, aspect, title, onConfirm, onCancel }) {
   const [frame, setFrame] = useState({ w: 320, h: 320 / aspect });
   const [zoom, setZoom] = useState(1);
   const [off, setOff] = useState({ x: 0, y: 0 });
+  const [loadError, setLoadError] = useState('');
+  const [confirming, setConfirming] = useState(false);
   const frameRef = useRef(null);
   const pointers = useRef(new Map());
   const gesture = useRef(null);
@@ -18,6 +20,7 @@ export default function Cropper({ file, aspect, title, onConfirm, onCancel }) {
     setUrl(u);
     const img = new Image();
     img.onload = () => setNat({ w: img.naturalWidth, h: img.naturalHeight });
+    img.onerror = () => setLoadError('Não consegui abrir essa imagem aqui (formato não suportado pelo navegador, tipo HEIC). Escolhe outra foto, de preferência JPG ou PNG.');
     img.src = u;
     return () => URL.revokeObjectURL(u);
   }, [file]);
@@ -86,7 +89,8 @@ export default function Cropper({ file, aspect, title, onConfirm, onCancel }) {
   };
 
   const confirm = () => {
-    if (!nat) return;
+    if (!nat || confirming) return;
+    setConfirming(true);
     const scale = base * zoom;
     const sx = -off.x / scale; const sy = -off.y / scale;
     const sw = frame.w / scale; const sh = frame.h / scale;
@@ -98,11 +102,12 @@ export default function Cropper({ file, aspect, title, onConfirm, onCancel }) {
     img.onload = () => {
       canvas.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
       canvas.toBlob((blob) => {
-        if (!blob) return;
+        if (!blob) { setConfirming(false); setLoadError('Não consegui gerar a foto cortada. Tenta de novo.'); return; }
         const name = (file.name || 'foto').replace(/\.[^.]+$/, '') + '-cortada.jpg';
         onConfirm(new File([blob], name, { type: 'image/jpeg' }));
       }, 'image/jpeg', 0.9);
     };
+    img.onerror = () => { setConfirming(false); setLoadError('Não consegui abrir essa imagem. Escolhe outra foto.'); };
     img.src = url;
   };
 
@@ -116,6 +121,8 @@ export default function Cropper({ file, aspect, title, onConfirm, onCancel }) {
           <button type="button" className="modal-close" aria-label="Fechar" onClick={onCancel}>×</button>
         </div>
         <p className="admin-hint">Arraste a foto para enquadrar e use o zoom (ou a pinça com dois dedos). É assim que ela vai ficar no site.</p>
+        {loadError && <p className="crop-error" role="alert">{loadError}</p>}
+        {!nat && !loadError && <p className="admin-hint">Abrindo a foto…</p>}
         <div className="crop-frame" ref={frameRef} style={{ aspectRatio: String(aspect) }}
           onPointerDown={onPointerDown} onPointerMove={onPointerMove}
           onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
@@ -141,9 +148,11 @@ export default function Cropper({ file, aspect, title, onConfirm, onCancel }) {
             <figcaption>Como fica no site</figcaption>
           </figure>
         </div>
-        <div className="admin-actions">
-          <button type="button" className="btn" onClick={confirm} disabled={!nat}>Confirmar corte</button>
-          <button type="button" className="btn ghost" onClick={onCancel}>Cancelar</button>
+        <div className="admin-actions crop-actions">
+          <button type="button" className="btn" onClick={confirm} disabled={!nat || confirming}>
+            {confirming ? 'Aplicando a foto…' : 'Confirmar corte'}
+          </button>
+          <button type="button" className="btn ghost" onClick={onCancel} disabled={confirming}>Cancelar</button>
         </div>
       </div>
     </div>
