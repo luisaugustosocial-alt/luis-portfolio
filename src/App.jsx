@@ -771,7 +771,6 @@ export default function App({ editor = null }) {
       <footer className="footer">
         <Editable value={t.footerBrand} onCommit={onText('footerBrand')} />
         <Editable value={t.footer} onCommit={onText('footer')} />
-        <a href="/admin"><Editable value={t.footerAdmin} onCommit={onText('footerAdmin')} /></a>
       </footer>
     </div>
   );
