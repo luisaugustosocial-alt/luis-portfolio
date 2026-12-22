@@ -771,6 +771,12 @@ export default function App({ editor = null }) {
       <footer className="footer">
         <Editable value={t.footerBrand} onCommit={onText('footerBrand')} />
         <Editable value={t.footer} onCommit={onText('footer')} />
+        <span className="footer-rights">© {new Date().getFullYear()} <Editable value={t.footerRights} onCommit={onText('footerRights')} /></span>
+        <span className="footer-legal">
+          <a href="/privacidade" onClick={editing ? (e) => e.preventDefault() : undefined}><Editable value={t.privacyLabel} onCommit={onText('privacyLabel')} /></a>
+          <span aria-hidden="true">·</span>
+          <a href="/termos" onClick={editing ? (e) => e.preventDefault() : undefined}><Editable value={t.termsLabel} onCommit={onText('termsLabel')} /></a>
+        </span>
       </footer>
     </div>
   );

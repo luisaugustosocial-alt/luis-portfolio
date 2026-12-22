@@ -224,7 +224,7 @@ export default function Admin() {
     ['projectLabel', 'Projetos — legenda da foto (ex.: Projeto 01)'],
     ['aboutPhotoCaption', 'Sobre — legenda da foto'], ['educationPhotoCaption', 'Formação — legenda da foto'],
     ['contactInsta', 'Contato — botão Instagram (@)'], ['contactLine', 'Contato — linha telefone/@'],
-    ['footerBrand', 'Rodapé — nome'], ['footerAdmin', 'Rodapé — link Admin'],
+    ['footerBrand', 'Rodapé — nome'], ['footerRights', 'Rodapé — direitos reservados (ano automático)'], ['privacyLabel', 'Rodapé — link Privacidade'], ['termsLabel', 'Rodapé — link Termos'],
     ['estimateName', 'Estimativa — campo nome'], ['estimatePhone', 'Estimativa — campo WhatsApp'],
     ['estimateNotes', 'Estimativa — campo observações'], ['estimateTotal', 'Estimativa — total'],
     ['estimateSend', 'Estimativa — botão enviar'], ['estimateFrom', 'Estimativa — "a partir de"'],
