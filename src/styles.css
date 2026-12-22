@@ -123,8 +123,8 @@ html.reveal-armed .reveal:not(.in){opacity:0;transform:translateY(26px)}
 .section-title.center{text-align:center}
 .lead{font-size:clamp(16px,2.6vw,20px);line-height:1.65;color:var(--ink);max-width:620px}
 .lead.center{margin:0 auto;text-align:center}
-.split{display:grid;grid-template-columns:1fr 1.25fr;gap:clamp(26px,6vw,70px);align-items:center}
-.split.flip{grid-template-columns:1.25fr 1fr}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(26px,6vw,70px);align-items:center}
+.split.flip{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
 .split .polaroid{--rot:-4deg;max-width:380px;justify-self:center;width:100%}
 .split.flip .polaroid{--rot:4deg}
 .school{font-size:clamp(18px,3vw,24px);margin-bottom:12px}
@@ -146,7 +146,7 @@ html.reveal-armed .reveal:not(.in){opacity:0;transform:translateY(26px)}
 .chip:hover{transform:rotate(1.5deg) scale(1.1);background:var(--blue);color:#fff}
 
 /* ---------- skills ---------- */
-.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
 .card{
   background:#fff;border:2.5px solid var(--blue);border-radius:26px;padding:28px 24px;
   box-shadow:0 8px 0 rgba(0,74,173,.9);transform:rotate(var(--tilt,0deg));
@@ -223,11 +223,11 @@ html.reveal-armed .reveal:not(.in){opacity:0;transform:translateY(26px)}
 /* ---------- mobile ---------- */
 @media (max-width:760px){
   .nav{display:none}
-  .split,.split.flip{grid-template-columns:1fr}
+  .split,.split.flip{grid-template-columns:minmax(0,1fr)}
   .split .polaroid{order:-1;max-width:300px}
   .project,.project.flip{flex-direction:column;align-items:stretch}
   .polaroid.big{flex:none;width:100%}
-  .cards{grid-template-columns:1fr}
+  .cards{grid-template-columns:minmax(0,1fr)}
   .hero-polaroids .p2{display:none}
   .hero-polaroids .polaroid{flex:0 1 44vw}
   .corner{font-size:10px;top:14px}
@@ -237,9 +237,10 @@ html.reveal-armed .reveal:not(.in){opacity:0;transform:translateY(26px)}
 
 /* ---------- estimativa / pré-orçamento ---------- */
 .estimate{margin-top:36px;display:flex;flex-direction:column;gap:22px}
-.estimate-services{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.estimate-services{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .estimate-card{
   font:inherit;text-align:left;display:flex;align-items:center;gap:14px;cursor:pointer;
+  min-width:0;width:100%;flex-wrap:wrap;
   background:#fff;border:2.5px solid rgba(0,74,173,.35);border-radius:22px;padding:18px;
   color:var(--blue);transition:transform .25s cubic-bezier(.2,.9,.3,1.4),border-color .2s,background .2s,box-shadow .2s;
 }
@@ -250,12 +251,12 @@ html.reveal-armed .reveal:not(.in){opacity:0;transform:translateY(26px)}
   border:2.5px solid var(--blue);font-weight:800;font-size:18px;background:#fff;
 }
 .estimate-card.active .estimate-check{background:var(--blue);color:#fff}
-.estimate-info{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0}
+.estimate-info{flex:1 1 170px;display:flex;flex-direction:column;gap:3px;min-width:0}
 .estimate-info b{font-family:'Slackey',cursive;font-weight:400;font-size:19px;line-height:1.15}
 .estimate-info small{color:var(--ink);line-height:1.45;font-size:13.5px}
-.estimate-price{display:flex;flex-direction:column;align-items:flex-end;font-weight:800;font-size:17px;white-space:nowrap}
+.estimate-price{display:flex;flex-direction:column;align-items:flex-end;font-weight:800;font-size:17px;white-space:nowrap;margin-left:auto;min-width:0}
 .estimate-price small{font-weight:600;font-size:11px;opacity:.7}
-.estimate-fields{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.estimate-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
 .estimate-fields label{display:flex;flex-direction:column;gap:7px;font-weight:600;font-size:14.5px}
 .estimate-fields .estimate-wide{grid-column:1/-1}
 .estimate-fields input,.estimate-fields textarea{
@@ -288,8 +289,9 @@ html.reveal-armed .reveal:not(.in){opacity:0;transform:translateY(26px)}
 .currency-list button.active{background:var(--blue);color:#fff;font-weight:700}
 .currency-empty{padding:16px 12px;font-weight:600;opacity:.75}
 @media (max-width:760px){
-  .estimate-services{grid-template-columns:1fr}
-  .estimate-fields{grid-template-columns:1fr}
+  .estimate-services{grid-template-columns:minmax(0,1fr)}
+  .estimate-card{padding:16px;gap:12px}
+  .estimate-fields{grid-template-columns:minmax(0,1fr)}
   .estimate-send{align-self:stretch;text-align:center}
   .estimate-convert{align-self:stretch;text-align:center}
   .currency-card{max-height:calc(100dvh - 36px)}
