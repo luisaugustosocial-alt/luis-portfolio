@@ -302,13 +302,16 @@ export default function App({ editor = null }) {
     e.preventDefault();
     if (!estName.trim() || !estPhone.trim() || estChosen.length === 0) { setEstError(t.estimateError); return; }
     setEstError('');
+    // A mensagem vai no idioma que o cliente está usando no site,
+    // com o valor em R$ e, se ele converteu, também o convertido.
+    const withConverted = (v) => (converted(v) ? `${money(v)} (≈ ${converted(v)})` : money(v));
     const msg = [
-      `Olá! Meu nome é ${estName.trim()}.`,
-      'Gostaria de solicitar um orçamento para:',
-      ...estChosen.map((sv) => `• ${pick(sv.name)} — ${money(sv.price)}`),
-      `Pré-orçamento estimado: ${money(estTotal)}`,
-      estNotes.trim() ? `Observações: ${estNotes.trim()}` : '',
-      `Meu WhatsApp: ${estPhone.trim()}`,
+      (t.waGreeting || T.pt.waGreeting).replace('{name}', estName.trim()),
+      t.waIntro || T.pt.waIntro,
+      ...estChosen.map((sv) => `• ${pick(sv.name)} — ${withConverted(sv.price)}`),
+      `${t.estimateTotal}: ${withConverted(estTotal)}`,
+      estNotes.trim() ? `${t.waNotes || T.pt.waNotes}: ${estNotes.trim()}` : '',
+      `${t.waPhone || T.pt.waPhone}: ${estPhone.trim()}`,
     ].filter(Boolean).join('\n');
     window.open(`https://wa.me/5577998674715?text=${encodeURIComponent(msg)}`, '_blank');
   };
