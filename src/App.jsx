@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { LANGS, T, DEFAULT_PROJECTS, APPS, ESTIMATE_SERVICES } from './i18n.js';
+import { LANGS, T, DEFAULT_PROJECTS, APPS, ESTIMATE_SERVICES, COMBOS } from './i18n.js';
 import { IMG_UFOB, IMG_MESA, IMG_PROJETO_ENSAIO } from './images.js';
 
 function useReveal(deps = []) {
@@ -141,6 +141,17 @@ function completeProjects(list) {
     };
   });
 }
+function completeCombos(list) {
+  return list.map((cb) => {
+    const def = COMBOS.find((d) => d.id === cb.id);
+    if (!def) return cb;
+    const items = { ...(cb.items || {}) };
+    if (JSON.stringify(items.pt || []) === JSON.stringify(def.items.pt)) {
+      for (const l of ALL_LANGS) if (!items[l]?.length && def.items[l]) items[l] = def.items[l];
+    }
+    return { ...cb, featured: cb.featured ?? def.featured, name: fillMissingLangs(cb.name, def.name), items };
+  });
+}
 function completeServices(list) {
   return list.map((sv) => {
     const def = ESTIMATE_SERVICES.find((d) => d.id === sv.id);
@@ -229,6 +240,9 @@ export default function App({ editor = null }) {
   const [estPhone, setEstPhone] = useState('');
   const [estNotes, setEstNotes] = useState('');
   const [estError, setEstError] = useState('');
+  const [comboIndex, setComboIndex] = useState(0);
+  const combosRef = useRef(null);
+  const comboDrag = useRef(null);
   const [fxChoice, setFxChoice] = useState(() => localStorage.getItem('luis-portfolio-currency') || '');
   const [fxOpen, setFxOpen] = useState(false);
   const [fxQuery, setFxQuery] = useState('');
@@ -361,6 +375,65 @@ export default function App({ editor = null }) {
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
   }, [fxOpen]);
   const services = editing ? editor.services : (Array.isArray(texts.services) && texts.services.length ? completeServices(texts.services) : ESTIMATE_SERVICES);
+  const combos = editing ? editor.combos : (Array.isArray(texts.combos) && texts.combos.length ? completeCombos(texts.combos) : COMBOS);
+  // Carrossel de combos: swipe nativo no celular; no PC, arrastar com o
+  // mouse (com inércia) e setas/pontinhos. A rolagem vertical da página
+  // não é travada: só o gesto horizontal anda a área.
+  const comboCards = () => [...(combosRef.current?.querySelectorAll('.combo-card') || [])];
+  const onCombosScroll = () => {
+    const el = combosRef.current; if (!el) return;
+    const cards = comboCards(); if (!cards.length) return;
+    const mid = el.scrollLeft + el.clientWidth / 2;
+    let best = 0; let bestDist = Infinity;
+    cards.forEach((c, i) => {
+      const center = c.offsetLeft + c.offsetWidth / 2;
+      const d = Math.abs(center - mid);
+      if (d < bestDist) { bestDist = d; best = i; }
+    });
+    setComboIndex(best);
+  };
+  const scrollToCombo = (i) => {
+    const el = combosRef.current; const card = comboCards()[i];
+    if (!el || !card) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollTo({ left: card.offsetLeft - (el.clientWidth - card.offsetWidth) / 2, behavior: reduce ? 'auto' : 'smooth' });
+  };
+  const onComboDragStart = (e) => {
+    if (editing || e.pointerType === 'touch') return; // toque: swipe nativo
+    if (e.target.closest('a, button, input, [contenteditable]')) return;
+    const el = combosRef.current; if (!el) return;
+    comboDrag.current = { id: e.pointerId, startX: e.clientX, startScroll: el.scrollLeft, lastX: e.clientX, lastT: performance.now(), velocity: 0, moved: false };
+    el.classList.add('dragging');
+    el.setPointerCapture?.(e.pointerId);
+  };
+  const onComboDragMove = (e) => {
+    const d = comboDrag.current; const el = combosRef.current;
+    if (!d || !el || e.pointerId !== d.id) return;
+    const dx = e.clientX - d.startX;
+    if (Math.abs(dx) > 4) d.moved = true;
+    const now = performance.now();
+    if (now > d.lastT) d.velocity = (e.clientX - d.lastX) / (now - d.lastT); // px/ms
+    d.lastX = e.clientX; d.lastT = now;
+    el.scrollLeft = d.startScroll - dx;
+  };
+  const onComboDragEnd = (e) => {
+    const d = comboDrag.current; const el = combosRef.current;
+    if (!d || !el || e.pointerId !== d.id) return;
+    comboDrag.current = null;
+    el.classList.remove('dragging');
+    if (!d.moved || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { onCombosScroll(); return; }
+    // Inércia suave até o snap encaixar no card mais próximo.
+    let v = -d.velocity * 16; // px por frame
+    const step = () => {
+      if (!combosRef.current || Math.abs(v) < 0.6) { el.classList.remove('gliding'); onCombosScroll(); return; }
+      el.scrollLeft += v;
+      v *= 0.94;
+      requestAnimationFrame(step);
+    };
+    el.classList.add('gliding');
+    requestAnimationFrame(step);
+    setTimeout(() => el.classList.remove('gliding'), 900);
+  };
   const defaultSkills = [1, 2, 3].map((n) => ({ id: `skill${n}`, title: { pt: T.pt[`skill${n}Title`], en: T.en[`skill${n}Title`], es: T.es[`skill${n}Title`], fr: T.fr[`skill${n}Title`], zh: T.zh[`skill${n}Title`], sw: T.sw[`skill${n}Title`] }, text: { pt: T.pt[`skill${n}Text`], en: T.en[`skill${n}Text`], es: T.es[`skill${n}Text`], fr: T.fr[`skill${n}Text`], zh: T.zh[`skill${n}Text`], sw: T.sw[`skill${n}Text`] } }));
   const skillsList = editing ? editor.skills : (Array.isArray(texts.skills) && texts.skills.length ? texts.skills : defaultSkills);
   const defaultExps = [1, 2].map((n) => ({ id: `exp${n}`, title: { pt: T.pt[`exp${n}Title`], en: T.en[`exp${n}Title`], es: T.es[`exp${n}Title`], fr: T.fr[`exp${n}Title`], zh: T.zh[`exp${n}Title`], sw: T.sw[`exp${n}Title`] }, period: { pt: T.pt[`exp${n}Period`], en: T.en[`exp${n}Period`], es: T.es[`exp${n}Period`], fr: T.fr[`exp${n}Period`], zh: T.zh[`exp${n}Period`], sw: T.sw[`exp${n}Period`] }, text: { pt: T.pt[`exp${n}Text`], en: T.en[`exp${n}Text`], es: T.es[`exp${n}Text`], fr: T.fr[`exp${n}Text`], zh: T.zh[`exp${n}Text`], sw: T.sw[`exp${n}Text`] } }));
@@ -731,6 +804,75 @@ export default function App({ editor = null }) {
           )}
         </section>
 
+
+        <section id="combos" className="section combos-section">
+          <Editable as="p" className="eyebrow reveal" value={t.combosSub} onCommit={onText('combosSub')} />
+          <h2 className="section-title reveal"><Title k="combosTitle" /></h2>
+          <Editable as="p" className="lead reveal" multiline value={t.combosText} onCommit={onText('combosText')} />
+          <p className="combos-hint reveal" aria-hidden="true"><span className="combos-hint-arrow">←</span><Editable value={t.combosHint} onCommit={onText('combosHint')} /><span className="combos-hint-arrow">→</span></p>
+          <div className="combos-viewport reveal" ref={combosRef} onScroll={onCombosScroll}
+            onPointerDown={onComboDragStart} onPointerMove={onComboDragMove}
+            onPointerUp={onComboDragEnd} onPointerCancel={onComboDragEnd}>
+            <div className="combos-track">
+              {combos.map((cb, i) => {
+                const items = editing ? cb.items : (cb.items?.[effLang]?.length ? cb.items[effLang] : cb.items?.pt || []);
+                const name = editing ? cb.name : pick(cb.name);
+                const waDigits = (t.heroPhone || '').replace(/\D/g, '');
+                const waMsg = (t.combosWa || T.pt.combosWa).replace('{name}', name).replace('{price}', money(cb.price));
+                return (
+                  <article key={cb.id} className={`combo-card ${cb.featured ? 'featured' : ''}`} style={{ '--tilt': `${(i % 3 - 1) * 1.1}deg` }}>
+                    <span className="combo-num">{String(i + 1).padStart(2, '0')}</span>
+                    <Editable as="h3" value={name} onCommit={editing ? (v) => editor.onComboField(cb.id, 'name', v) : undefined} />
+                    {editing ? (
+                      <span className="combo-price-edit">
+                        <small><Editable value={t.estimateValueLabel} onCommit={onText('estimateValueLabel')} /></small>
+                        <input type="number" min="0" max="1000000" step="1" value={cb.price} aria-label="Valor do combo"
+                          onChange={(e) => editor.onComboField(cb.id, 'price', e.target.value)} />
+                        <Editable value={t.combosPerMonth} onCommit={onText('combosPerMonth')} />
+                      </span>
+                    ) : (
+                      <p className="combo-price">{money(cb.price)}<small>{t.combosPerMonth}</small>
+                        {converted(cb.price) && <span className="combo-converted">≈ {converted(cb.price)}{t.combosPerMonth}</span>}
+                      </p>
+                    )}
+                    <ul className="combo-items">
+                      {items.map((item, j) => (
+                        <li key={j}><span className="combo-check" aria-hidden="true">✓</span>
+                          <Editable value={item} onCommit={editing ? (v) => editor.onComboItem(cb.id, j, v) : undefined} />
+                        </li>
+                      ))}
+                    </ul>
+                    {editing && (
+                      <div className="combo-edit-actions">
+                        <button type="button" className="edit-add-btn" onClick={() => editor.onAddComboItem(cb.id)}>+ Adicionar item</button>
+                        <button type="button" className="edit-remove-card" onClick={() => editor.onDeleteCombo(cb)}>Excluir combo</button>
+                      </div>
+                    )}
+                    <a className={`btn combo-cta ${cb.featured ? 'ghost' : ''}`} target="_blank" rel="noopener noreferrer"
+                      href={`https://wa.me/${waDigits.length >= 12 ? waDigits : '5577998674715'}?text=${encodeURIComponent(waMsg)}`}>
+                      <Editable value={t.combosCta} onCommit={onText('combosCta')} />
+                    </a>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+          <div className="combos-nav reveal">
+            <button type="button" className="combos-arrow" aria-label="←" disabled={comboIndex <= 0} onClick={() => scrollToCombo(comboIndex - 1)}>‹</button>
+            <span className="combos-dots">
+              {combos.map((cb, i) => (
+                <button key={cb.id} type="button" aria-label={`${i + 1}`} className={i === comboIndex ? 'active' : ''} onClick={() => scrollToCombo(i)} />
+              ))}
+            </span>
+            <button type="button" className="combos-arrow" aria-label="→" disabled={comboIndex >= combos.length - 1} onClick={() => scrollToCombo(comboIndex + 1)}>›</button>
+          </div>
+          {editing && (
+            <div className="edit-add-row left">
+              <button type="button" className="edit-add-btn big" onClick={editor.onAddCombo}>+ Adicionar combo</button>
+              <span className="edit-hint">Clique no nome, nos itens e no valor para editar · apague um item para removê-lo</span>
+            </div>
+          )}
+        </section>
 
         <section id="estimativa" className="section">
           <Editable as="p" className="eyebrow reveal" value={t.estimateSub} onCommit={onText('estimateSub')} />

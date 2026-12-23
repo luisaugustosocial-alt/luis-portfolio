@@ -39,6 +39,7 @@ export const T = {
     estimateTitle: 'MONTE SUA ESTIMATIVA', estimateSub: 'Pré-orçamento', estimateText: 'Selecione os serviços que você precisa, veja a estimativa na hora e finalize pelo WhatsApp.', estimateName: 'Seu nome', estimatePhone: 'Seu WhatsApp (opcional)', estimateNotes: 'Observações (opcional)', estimateTotal: 'Pré-orçamento estimado', estimateSend: 'Enviar pelo WhatsApp', estimateError: 'Preencha seu nome e selecione pelo menos um serviço.', estimateFrom: 'a partir de', estimateConvert: 'Converter', estimateConvertTitle: 'Escolha a moeda', estimateSearchCurrency: 'Buscar moeda', estimateNoCurrency: 'Nenhuma moeda encontrada', waGreeting: 'Olá! Meu nome é {name}.', waIntro: 'Gostaria de solicitar um orçamento para:', waNotes: 'Observações', waPhone: 'Meu WhatsApp',
     footer: 'Feito com identidade, café e muito azul.',
     projectLabel: 'Projeto',
+    combosSub: 'Pacotes de social media', combosTitle: 'COMBOS', combosText: 'Conteúdo todo mês pra sua marca aparecer com constância, sem você precisar pensar no que postar.', combosHint: 'Arraste para o lado', combosPerMonth: '/mês', combosCta: 'Quero esse combo', combosWa: 'Olá! Quero saber mais sobre o combo {name} ({price}/mês).',
     brandTop: 'LUÍS', brandBottom: 'AUGUSTO', cornerLeft1: 'CREATIVE', cornerLeft2: 'PORTFOLIO', cornerRight1: 'LUÍS', cornerRight2: 'AUGUSTO', heroPhone: '+55 77 99867-4715', heroHandle: '@LUIS.ARTSZ', aboutPhotoCaption: '@luis.artsz', educationPhotoCaption: 'UFOB · Santa Maria da Vitória', contactInsta: '@luis.artsz', contactLine: '+55 77 99867-4715 · @luis.artsz', footerBrand: 'CREATIVE PORTFOLIO', footerAdmin: 'Admin', footerRights: 'Luís Augusto. Todos os direitos reservados.', privacyLabel: 'Política de Privacidade', termsLabel: 'Termos de Uso', estimatePhonePlaceholder: '(77) 99999-9999', estimateValueLabel: 'valor (R$)',
   },
   en: {
@@ -70,6 +71,7 @@ export const T = {
     estimateTitle: 'BUILD YOUR ESTIMATE', estimateSub: 'Pre-quote', estimateText: 'Select the services you need, see the estimate right away and finish on WhatsApp.', estimateName: 'Your name', estimatePhone: 'Your WhatsApp (optional)', estimateNotes: 'Notes (optional)', estimateTotal: 'Estimated pre-quote', estimateSend: 'Send on WhatsApp', estimateError: 'Fill in your name and select at least one service.', estimateFrom: 'from', estimateConvert: 'Convert', estimateConvertTitle: 'Choose a currency', estimateSearchCurrency: 'Search currency', estimateNoCurrency: 'No currency found', waGreeting: 'Hello! My name is {name}.', waIntro: 'I would like to request a quote for:', waNotes: 'Notes', waPhone: 'My WhatsApp',
     footer: 'Made with identity, coffee and lots of blue.',
     projectLabel: 'Project',
+    combosSub: 'Social media packages', combosTitle: 'PACKAGES', combosText: 'Content every month so your brand shows up consistently, without you having to think about what to post.', combosHint: 'Drag sideways', combosPerMonth: '/month', combosCta: 'I want this package', combosWa: 'Hello! I would like to know more about the {name} package ({price}/month).',
     brandTop: 'LUÍS', brandBottom: 'AUGUSTO', cornerLeft1: 'CREATIVE', cornerLeft2: 'PORTFOLIO', cornerRight1: 'LUÍS', cornerRight2: 'AUGUSTO', heroPhone: '+55 77 99867-4715', heroHandle: '@LUIS.ARTSZ', aboutPhotoCaption: '@luis.artsz', educationPhotoCaption: 'UFOB · Santa Maria da Vitória', contactInsta: '@luis.artsz', contactLine: '+55 77 99867-4715 · @luis.artsz', footerBrand: 'CREATIVE PORTFOLIO', footerAdmin: 'Admin', footerRights: 'Luís Augusto. All rights reserved.', privacyLabel: 'Privacy Policy', termsLabel: 'Terms of Use', estimatePhonePlaceholder: '(77) 99999-9999', estimateValueLabel: 'valor (R$)',
   },
   es: {
@@ -101,6 +103,7 @@ export const T = {
     estimateTitle: 'ARMA TU ESTIMACIÓN', estimateSub: 'Pre-presupuesto', estimateText: 'Selecciona los servicios que necesitas, mira la estimación al instante y finaliza por WhatsApp.', estimateName: 'Tu nombre', estimatePhone: 'Tu WhatsApp (opcional)', estimateNotes: 'Observaciones (opcional)', estimateTotal: 'Pre-presupuesto estimado', estimateSend: 'Enviar por WhatsApp', estimateError: 'Completa tu nombre y selecciona al menos un servicio.', estimateFrom: 'desde', estimateConvert: 'Convertir', estimateConvertTitle: 'Elige una moneda', estimateSearchCurrency: 'Buscar moneda', estimateNoCurrency: 'No se encontró ninguna moneda', waGreeting: '¡Hola! Mi nombre es {name}.', waIntro: 'Me gustaría solicitar un presupuesto para:', waNotes: 'Observaciones', waPhone: 'Mi WhatsApp',
     footer: 'Hecho con identidad, café y mucho azul.',
     projectLabel: 'Proyecto',
+    combosSub: 'Paquetes de redes sociales', combosTitle: 'PAQUETES', combosText: 'Contenido cada mes para que tu marca aparezca con constancia, sin que tengas que pensar qué publicar.', combosHint: 'Desliza hacia el lado', combosPerMonth: '/mes', combosCta: 'Quiero este paquete', combosWa: '¡Hola! Quiero saber más sobre el paquete {name} ({price}/mes).',
     brandTop: 'LUÍS', brandBottom: 'AUGUSTO', cornerLeft1: 'CREATIVE', cornerLeft2: 'PORTFOLIO', cornerRight1: 'LUÍS', cornerRight2: 'AUGUSTO', heroPhone: '+55 77 99867-4715', heroHandle: '@LUIS.ARTSZ', aboutPhotoCaption: '@luis.artsz', educationPhotoCaption: 'UFOB · Santa Maria da Vitória', contactInsta: '@luis.artsz', contactLine: '+55 77 99867-4715 · @luis.artsz', footerBrand: 'CREATIVE PORTFOLIO', footerAdmin: 'Admin', footerRights: 'Luís Augusto. Todos los derechos reservados.', privacyLabel: 'Política de Privacidad', termsLabel: 'Términos de Uso', estimatePhonePlaceholder: '(77) 99999-9999', estimateValueLabel: 'valor (R$)',
   },
   fr: {
@@ -132,6 +135,7 @@ export const T = {
     estimateTitle: 'ESTIME TON PROJET', estimateSub: 'Pré-devis', estimateText: 'Sélectionne les services dont tu as besoin, vois l’estimation tout de suite et finalise sur WhatsApp.', estimateName: 'Ton nom', estimatePhone: 'Ton WhatsApp (optionnel)', estimateNotes: 'Remarques (optionnel)', estimateTotal: 'Pré-devis estimé', estimateSend: 'Envoyer sur WhatsApp', estimateError: 'Remplis ton nom et sélectionne au moins un service.', estimateFrom: 'à partir de', estimateConvert: 'Convertir', estimateConvertTitle: 'Choisis une devise', estimateSearchCurrency: 'Rechercher une devise', estimateNoCurrency: 'Aucune devise trouvée', waGreeting: 'Bonjour ! Je m’appelle {name}.', waIntro: 'Je souhaite demander un devis pour :', waNotes: 'Remarques', waPhone: 'Mon WhatsApp',
     footer: 'Fait avec identité, café et beaucoup de bleu.',
     projectLabel: 'Projet',
+    combosSub: 'Forfaits réseaux sociaux', combosTitle: 'FORFAITS', combosText: 'Du contenu chaque mois pour que ta marque soit présente avec régularité, sans avoir à penser à quoi publier.', combosHint: 'Fais glisser sur le côté', combosPerMonth: '/mois', combosCta: 'Je veux ce forfait', combosWa: 'Bonjour ! Je veux en savoir plus sur le forfait {name} ({price}/mois).',
     brandTop: 'LUÍS', brandBottom: 'AUGUSTO', cornerLeft1: 'CREATIVE', cornerLeft2: 'PORTFOLIO', cornerRight1: 'LUÍS', cornerRight2: 'AUGUSTO', heroPhone: '+55 77 99867-4715', heroHandle: '@LUIS.ARTSZ', aboutPhotoCaption: '@luis.artsz', educationPhotoCaption: 'UFOB · Santa Maria da Vitória', contactInsta: '@luis.artsz', contactLine: '+55 77 99867-4715 · @luis.artsz', footerBrand: 'CREATIVE PORTFOLIO', footerAdmin: 'Admin', footerRights: 'Luís Augusto. Tous droits réservés.', privacyLabel: 'Politique de Confidentialité', termsLabel: 'Conditions d’Utilisation', estimatePhonePlaceholder: '(77) 99999-9999', estimateValueLabel: 'valor (R$)',
   },
   zh: {
@@ -163,6 +167,7 @@ export const T = {
     estimateTitle: '估算你的项目', estimateSub: '初步报价', estimateText: '选择你需要的服务，立即查看估算，并通过 WhatsApp 完成。', estimateName: '你的名字', estimatePhone: '你的 WhatsApp（可选）', estimateNotes: '备注（可选）', estimateTotal: '预估报价', estimateSend: '通过 WhatsApp 发送', estimateError: '请填写你的名字并至少选择一项服务。', estimateFrom: '起价', estimateConvert: '换算', estimateConvertTitle: '选择货币', estimateSearchCurrency: '搜索货币', estimateNoCurrency: '未找到货币', waGreeting: '你好！我叫{name}。', waIntro: '我想咨询以下服务的报价：', waNotes: '备注', waPhone: '我的 WhatsApp',
     footer: '以个性、咖啡和满满的蓝色制作。',
     projectLabel: '项目',
+    combosSub: '社交媒体套餐', combosTitle: '套餐', combosText: '每月都有内容，让你的品牌持续出现，不用操心发什么。', combosHint: '向侧边滑动', combosPerMonth: '/月', combosCta: '我想要这个套餐', combosWa: '你好！我想了解{name}套餐（{price}/月）。',
     brandTop: 'LUÍS', brandBottom: 'AUGUSTO', cornerLeft1: 'CREATIVE', cornerLeft2: 'PORTFOLIO', cornerRight1: 'LUÍS', cornerRight2: 'AUGUSTO', heroPhone: '+55 77 99867-4715', heroHandle: '@LUIS.ARTSZ', aboutPhotoCaption: '@luis.artsz', educationPhotoCaption: 'UFOB · Santa Maria da Vitória', contactInsta: '@luis.artsz', contactLine: '+55 77 99867-4715 · @luis.artsz', footerBrand: 'CREATIVE PORTFOLIO', footerAdmin: 'Admin', footerRights: 'Luís Augusto。保留所有权利。', privacyLabel: '隐私政策', termsLabel: '使用条款', estimatePhonePlaceholder: '(77) 99999-9999', estimateValueLabel: 'valor (R$)',
   },
   sw: {
@@ -194,6 +199,7 @@ export const T = {
     estimateTitle: 'KADIRIA MRADI WAKO', estimateSub: 'Makadirio ya awali', estimateText: 'Chagua huduma unazohitaji, tazama makadirio mara moja na umalizie kupitia WhatsApp.', estimateName: 'Jina lako', estimatePhone: 'WhatsApp yako (hiari)', estimateNotes: 'Maelezo (hiari)', estimateTotal: 'Makadirio ya awali', estimateSend: 'Tuma kupitia WhatsApp', estimateError: 'Jaza jina lako na uchague angalau huduma moja.', estimateFrom: 'kuanzia', estimateConvert: 'Badilisha', estimateConvertTitle: 'Chagua sarafu', estimateSearchCurrency: 'Tafuta sarafu', estimateNoCurrency: 'Hakuna sarafu iliyopatikana', waGreeting: 'Habari! Jina langu ni {name}.', waIntro: 'Ningependa kuomba makadirio ya bei kwa:', waNotes: 'Maelezo', waPhone: 'WhatsApp yangu',
     footer: 'Imetengenezwa kwa utambulisho, kahawa na bluu nyingi.',
     projectLabel: 'Mradi',
+    combosSub: 'Vifurushi vya mitandao ya kijamii', combosTitle: 'VIFURUSHI', combosText: 'Maudhui kila mwezi ili chapa yako ionekane mara kwa mara, bila wewe kufikiria cha kuchapisha.', combosHint: 'Telezesha pembeni', combosPerMonth: '/mwezi', combosCta: 'Nataka kifurushi hiki', combosWa: 'Habari! Ningependa kujua zaidi kuhusu kifurushi cha {name} ({price}/mwezi).',
     brandTop: 'LUÍS', brandBottom: 'AUGUSTO', cornerLeft1: 'CREATIVE', cornerLeft2: 'PORTFOLIO', cornerRight1: 'LUÍS', cornerRight2: 'AUGUSTO', heroPhone: '+55 77 99867-4715', heroHandle: '@LUIS.ARTSZ', aboutPhotoCaption: '@luis.artsz', educationPhotoCaption: 'UFOB · Santa Maria da Vitória', contactInsta: '@luis.artsz', contactLine: '+55 77 99867-4715 · @luis.artsz', footerBrand: 'CREATIVE PORTFOLIO', footerAdmin: 'Admin', footerRights: 'Luís Augusto. Haki zote zimehifadhiwa.', privacyLabel: 'Sera ya Faragha', termsLabel: 'Masharti ya Matumizi', estimatePhonePlaceholder: '(77) 99999-9999', estimateValueLabel: 'valor (R$)',
   },
 };
@@ -272,4 +278,38 @@ export const ESTIMATE_SERVICES = [
   { id: 'filmmaker', price: 350,
     name: { pt: 'Filmmaker', en: 'Filmmaker', es: 'Filmmaker', fr: 'Filmmaker', zh: '视频制作', sw: 'Mtengenezaji Video' },
     description: { pt: 'Gravação de vídeos', en: 'Video recording', es: 'Grabación de videos', fr: 'Tournage de vidéos', zh: '视频拍摄', sw: 'Urekodi wa video' } },
+];
+
+// Combos mensais de social media definidos pelo Luís em 23/12/2026.
+export const COMBOS = [
+  { id: 'basico', price: 180,
+    name: { pt: 'Básico', en: 'Basic', es: 'Básico', fr: 'Essentiel', zh: '基础版', sw: 'Msingi' },
+    items: {
+      pt: ['4 posts de feed', '4 stories', '1 adaptação'],
+      en: ['4 feed posts', '4 stories', '1 adaptation'],
+      es: ['4 publicaciones en el feed', '4 historias', '1 adaptación'],
+      fr: ['4 publications dans le fil', '4 stories', '1 adaptation'],
+      zh: ['4 条动态帖子', '4 条快拍', '1 次适配'],
+      sw: ['Machapisho 4 ya ukurasa', 'Stori 4', 'Urekebishaji 1'],
+    } },
+  { id: 'profissional', price: 430, featured: true,
+    name: { pt: 'Profissional', en: 'Professional', es: 'Profesional', fr: 'Professionnel', zh: '专业版', sw: 'Mtaalamu' },
+    items: {
+      pt: ['6 posts de feed', '6 stories', 'Até 1 carrossel de 5 slides', 'Legendas até 6'],
+      en: ['6 feed posts', '6 stories', 'Up to 1 carousel with 5 slides', 'Up to 6 captions'],
+      es: ['6 publicaciones en el feed', '6 historias', 'Hasta 1 carrusel de 5 láminas', 'Textos hasta 6'],
+      fr: ['6 publications dans le fil', '6 stories', "Jusqu'à 1 carrousel de 5 visuels", "Jusqu'à 6 légendes"],
+      zh: ['6 条动态帖子', '6 条快拍', '最多 1 组 5 张轮播图', '最多 6 条文案'],
+      sw: ['Machapisho 6 ya ukurasa', 'Stori 6', 'Hadi karuseli 1 ya slaidi 5', 'Maelezo hadi 6'],
+    } },
+  { id: 'completo', price: 580,
+    name: { pt: 'Completo', en: 'Complete', es: 'Completo', fr: 'Complet', zh: '完整版', sw: 'Kamili' },
+    items: {
+      pt: ['8 posts de feed', '8 stories', 'Até 2 carrosséis de 5 slides', 'Legendas até 8'],
+      en: ['8 feed posts', '8 stories', 'Up to 2 carousels with 5 slides', 'Up to 8 captions'],
+      es: ['8 publicaciones en el feed', '8 historias', 'Hasta 2 carruseles de 5 láminas', 'Textos hasta 8'],
+      fr: ['8 publications dans le fil', '8 stories', "Jusqu'à 2 carrousels de 5 visuels", "Jusqu'à 8 légendes"],
+      zh: ['8 条动态帖子', '8 条快拍', '最多 2 组 5 张轮播图', '最多 8 条文案'],
+      sw: ['Machapisho 8 ya ukurasa', 'Stori 8', 'Hadi karuseli 2 za slaidi 5', 'Maelezo hadi 8'],
+    } },
 ];

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 let auth, db, firebaseReady = false;
 const fbReady = import('./firebase.js').then((m) => { auth = m.auth; db = m.db; firebaseReady = m.firebaseReady; });
-import { DEFAULT_PROJECTS, T, APPS, ESTIMATE_SERVICES } from './i18n.js';
+import { DEFAULT_PROJECTS, T, APPS, ESTIMATE_SERVICES, COMBOS } from './i18n.js';
 import App, { writeContentCache } from './App.jsx';
 import Cropper from './Cropper.jsx';
 
@@ -50,6 +50,7 @@ export default function Admin() {
   const [textsPt, setTextsPt] = useState(() => ({ ...T.pt }));
   const [appsText, setAppsText] = useState(APPS.join(', '));
   const [services, setServices] = useState(() => ESTIMATE_SERVICES.map((sv) => ({ id: sv.id, price: sv.price, name: sv.name.pt, description: sv.description.pt })));
+  const [combos, setCombos] = useState(() => COMBOS.map((cb) => ({ id: cb.id, price: cb.price, featured: !!cb.featured, name: cb.name.pt, items: [...cb.items.pt] })));
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [view, setView] = useState('visual'); // 'visual' (editor clicando no site) | 'classic'
@@ -97,6 +98,9 @@ export default function Admin() {
       if (Array.isArray(data.apps) && data.apps.length) setAppsText(data.apps.join(', '));
       if (Array.isArray(data.services) && data.services.length) {
         setServices(data.services.map((sv) => ({ id: sv.id, price: sv.price, name: sv.name?.pt || '', description: sv.description?.pt || '' })));
+      }
+      if (Array.isArray(data.combos) && data.combos.length) {
+        setCombos(data.combos.map((cb) => ({ id: cb.id, price: cb.price, featured: !!cb.featured, name: cb.name?.pt || '', items: Array.isArray(cb.items?.pt) ? [...cb.items.pt] : [] })));
       }
     }
   };
@@ -250,6 +254,7 @@ export default function Admin() {
     ['aboutTitle', 'Sobre — título'], ['educationTitle', 'Formação — título'],
     ['skillsTitle', 'Habilidades — título'], ['appsTitle', 'Apps — título'],
     ['experienceTitle', 'Experiência — título'],
+    ['combosSub', 'Combos — chapéu'], ['combosTitle', 'Combos — título'],
     ['estimateSub', 'Estimativa — chapéu'], ['estimateTitle', 'Estimativa — título'],
     ['contactTitle', 'Contato — título'], ['contactWhats', 'Contato — botão WhatsApp'],
     ['aboutText', 'Sobre — texto'], ['educationSchool', 'Formação — instituição'], ['educationText', 'Formação — texto'],
@@ -258,6 +263,8 @@ export default function Admin() {
     ['skill3Title', 'Habilidade 3 — título'], ['skill3Text', 'Habilidade 3 — texto'],
     ['exp1Title', 'Experiência 1 — título'], ['exp1Period', 'Experiência 1 — período'], ['exp1Text', 'Experiência 1 — texto'],
     ['exp2Title', 'Experiência 2 — título'], ['exp2Period', 'Experiência 2 — período'], ['exp2Text', 'Experiência 2 — texto'],
+    ['combosText', 'Combos — texto'], ['combosHint', 'Combos — dica de arrastar'],
+    ['combosPerMonth', 'Combos — "/mês"'], ['combosCta', 'Combos — botão do card'],
     ['estimateText', 'Estimativa — texto'], ['contactText', 'Contato — texto'], ['footer', 'Rodapé'],
     ['marqueeText', 'Faixa azul que passa — itens separados por vírgula'],
     ['sealYear', 'Capa — selo do ano (vazio = ano atual automático)'],
@@ -303,6 +310,28 @@ export default function Admin() {
           description: desc ? desc.out : (base?.description || { pt: sv.description, en: sv.description, es: sv.description, fr: sv.description, zh: sv.description, sw: sv.description }),
         });
       }
+      const combosOut = [];
+      for (const cb of combos) {
+        const base = COMBOS.find((b) => b.id === cb.id);
+        const cleanItems = cb.items.map((x) => x.trim()).filter(Boolean);
+        const name = cb.name.trim() && cb.name.trim() !== base?.name.pt ? await translateAll(cb.name.trim()) : null;
+        let items = base?.items;
+        if (!base || JSON.stringify(cleanItems) !== JSON.stringify(base.items.pt)) {
+          items = { pt: cleanItems };
+          for (const l of ['en', 'es', 'fr', 'zh', 'sw']) items[l] = [];
+          for (const item of cleanItems) {
+            const r = await translateAll(item);
+            if (!r.allOk) allOk = false;
+            for (const l of ['en', 'es', 'fr', 'zh', 'sw']) items[l].push(r.out[l]);
+          }
+        }
+        if (name && !name.allOk) allOk = false;
+        combosOut.push({
+          id: cb.id, price: Number(cb.price) || 0, featured: !!cb.featured,
+          name: name ? name.out : (base?.name || { pt: cb.name, en: cb.name, es: cb.name, fr: cb.name, zh: cb.name, sw: cb.name }),
+          items,
+        });
+      }
       const trField = async (value, defPt, defAll) => {
         const v = (value || '').trim();
         if (!v) return defAll || { pt: '', en: '', es: '', fr: '', zh: '', sw: '' };
@@ -322,7 +351,7 @@ export default function Admin() {
         expsOut.push({ id: ex.id, title: await trField(ex.title, dt.pt, dt.all), period: await trField(ex.period, dp.pt, dp.all), text: await trField(ex.text, dx.pt, dx.all) });
       }
       const apps = appsText.split(',').map((a) => a.trim()).filter(Boolean);
-      const savedTexts = { ...byLang, apps, services: servicesOut, heroImages, siteImages, skills: skillsOut, experiences: expsOut };
+      const savedTexts = { ...byLang, apps, services: servicesOut, combos: combosOut, heroImages, siteImages, skills: skillsOut, experiences: expsOut };
       await setDoc(doc(db, 'settings', 'texts'), savedTexts, { merge: true });
       writeContentCache({ texts: savedTexts });
       setDirty(false);
@@ -368,6 +397,30 @@ export default function Admin() {
     onDeleteService: (sv) => {
       if (!window.confirm(`Excluir o serviço "${sv.name}" da estimativa?`)) return;
       setServices((cur) => cur.filter((x) => x.id !== sv.id)); markDirty();
+    },
+    combos,
+    onComboField: (id, field, value) => {
+      setCombos((cur) => cur.map((cb) => (cb.id === id ? { ...cb, [field]: value } : cb))); markDirty();
+    },
+    onComboItem: (id, index, value) => {
+      setCombos((cur) => cur.map((cb) => {
+        if (cb.id !== id) return cb;
+        const items = [...cb.items];
+        if (value) items[index] = value; else items.splice(index, 1);
+        return { ...cb, items };
+      })); markDirty();
+    },
+    onAddComboItem: (id) => {
+      setCombos((cur) => cur.map((cb) => (cb.id === id ? { ...cb, items: [...cb.items, 'Novo item'] } : cb)));
+      markDirty(); setNotice('Item adicionado ao combo — clique nele pra escrever e depois salve.');
+    },
+    onAddCombo: () => {
+      setCombos((cur) => [...cur, { id: `combo-${Date.now()}`, price: 0, featured: false, name: 'Novo combo', items: ['Novo item'] }]);
+      markDirty(); setNotice('Combo adicionado — clique no nome, nos itens e no valor pra editar, depois salve.');
+    },
+    onDeleteCombo: (cb) => {
+      if (!window.confirm(`Excluir o combo "${cb.name}"?`)) return;
+      setCombos((cur) => cur.filter((x) => x.id !== cb.id)); markDirty();
     },
     onProjectField: (id, field, value) => {
       setProjects((cur) => cur.map((pr) => (pr.id === id ? { ...pr, [field]: { ...pr[field], pt: value } } : pr)));
@@ -655,6 +708,15 @@ export default function Admin() {
               <label>Nome do serviço<input value={sv.name} maxLength={120} onChange={(e) => setServices(services.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} /></label>
               <label>Descrição<input value={sv.description} maxLength={500} onChange={(e) => setServices(services.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))} /></label>
               <label>Valor (R$)<input type="number" min="0" max="1000000" step="1" value={sv.price} onChange={(e) => setServices(services.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))} /></label>
+            </fieldset>
+          ))}
+          <h3>Combos de social media — nomes, itens e valores</h3>
+          {combos.map((cb, i) => (
+            <fieldset key={cb.id}>
+              <legend>{cb.name || cb.id}</legend>
+              <label>Nome do combo<input value={cb.name} maxLength={120} onChange={(e) => setCombos(combos.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} /></label>
+              <label>Itens (um por linha)<textarea value={cb.items.join('\n')} maxLength={1000} rows={4} onChange={(e) => setCombos(combos.map((x, j) => (j === i ? { ...x, items: e.target.value.split('\n') } : x)))} /></label>
+              <label>Valor mensal (R$)<input type="number" min="0" max="1000000" step="1" value={cb.price} onChange={(e) => setCombos(combos.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))} /></label>
             </fieldset>
           ))}
           <button className="btn" disabled={busy}>{busy ? 'Salvando e traduzindo…' : 'Salvar textos e valores'}</button>
