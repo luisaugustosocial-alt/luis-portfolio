@@ -222,7 +222,8 @@ export default function Admin() {
         access: 'public',
         handleUploadUrl: '/api/blob-upload',
         clientPayload: token,
-        multipart: file.size > 20 * 1024 * 1024,
+        multipart: true,
+        onUploadProgress: ({ percentage }) => setNotice(`Enviando o vídeo… ${Math.round(percentage)}% — não fecha a página.`),
       });
       if (onDone) onDone(blob.url);
       setNotice('Vídeo enviado e aplicado ✓ Confira na prévia e salve para publicar.');
