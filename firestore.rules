@@ -52,6 +52,22 @@ service cloud.firestore {
         request.resource.data.size() <= 40;
       allow delete: if isAdmin() && settingId == 'texts';
     }
+    // Comentários dos feeds: leitura pública; qualquer pessoa pode comentar
+    // só com nome, local de trabalho opcional e comentário, tamanhos
+    // limitados e horário do servidor. Moderação/exclusão só do admin.
+    match /comments/{commentId} {
+      allow read: if true;
+      allow create: if
+        request.resource.data.keys().hasOnly(['projectId', 'postId', 'name', 'workplace', 'comment', 'createdAt']) &&
+        shortText(request.resource.data.projectId, 128) && request.resource.data.projectId.size() > 0 &&
+        shortText(request.resource.data.postId, 128) && request.resource.data.postId.size() > 0 &&
+        shortText(request.resource.data.name, 60) && request.resource.data.name.size() > 0 &&
+        shortText(request.resource.data.workplace, 80) &&
+        shortText(request.resource.data.comment, 500) && request.resource.data.comment.size() > 0 &&
+        request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
     match /{document=**} {
       allow read, write: if false;
     }

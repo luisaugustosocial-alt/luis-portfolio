@@ -56,6 +56,11 @@ export default function Admin() {
   const [view, setView] = useState('visual'); // 'visual' (editor clicando no site) | 'classic'
   const [projectModal, setProjectModal] = useState(false);
   const [projectFeeds, setProjectFeeds] = useState({}); // feed de cada projeto: {idDoProjeto: [{id, image, caption:{pt,...}}]}
+  const [projectStories, setProjectStories] = useState({});
+  const [testimonials, setTestimonials] = useState([]);
+  const [deliveredProjects, setDeliveredProjects] = useState(0);
+  const [comments, setComments] = useState([]);
+  const [commentsOpen, setCommentsOpen] = useState(false);
   const [feedModalId, setFeedModalId] = useState(null);
   const [heroImages, setHeroImages] = useState(['', '', '']); // URLs das 3 fotos do hero ('' = foto padrão)
   const [skills, setSkills] = useState(() => [1, 2, 3].map((n) => ({ id: `skill${n}`, title: T.pt[`skill${n}Title`], text: T.pt[`skill${n}Text`] })));
@@ -99,6 +104,16 @@ export default function Admin() {
       if (data.siteImages) setSiteImages({ about: data.siteImages.about || '', education: data.siteImages.education || '' });
       if (Array.isArray(data.apps) && data.apps.length) setAppsText(data.apps.join(', '));
       if (data.projectFeeds && typeof data.projectFeeds === 'object') setProjectFeeds(data.projectFeeds);
+      if (data.projectStories && typeof data.projectStories === 'object') setProjectStories(data.projectStories);
+      if (Array.isArray(data.testimonials)) setTestimonials(data.testimonials.map((x) => ({ id: x.id, name: x.name?.pt || '', role: x.role?.pt || '', text: x.text?.pt || '' })));
+      if (Number.isFinite(Number(data.deliveredProjects))) setDeliveredProjects(Number(data.deliveredProjects));
+      try {
+        const { collection, getDocs } = await import('firebase/firestore');
+        const cs = await getDocs(collection(db, 'comments'));
+        const list = cs.docs.map((d) => ({ id: d.id, ...d.data() }));
+        list.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+        setComments(list.slice(0, 300));
+      } catch { /* comentários ainda sem regras publicadas */ }
       if (Array.isArray(data.services) && data.services.length) {
         setServices(data.services.map((sv) => ({ id: sv.id, price: sv.price, name: sv.name?.pt || '', description: sv.description?.pt || '' })));
       }
@@ -188,6 +203,37 @@ export default function Admin() {
       setBusy(false); setUploading(false);
       return data.url;
     } catch (err) { console.error(err); setNotice(''); setError('A imagem não subiu. Tenta de novo.'); }
+    setBusy(false); setUploading(false);
+    return null;
+  };
+
+  const uploadVideo = async (file, onDone) => {
+    if (!file || !user) return null;
+    const okTypes = ['video/mp4', 'video/webm', 'video/quicktime'];
+    if (!okTypes.includes(file.type) || file.size > 50 * 1024 * 1024) {
+      setError('Esse vídeo não serve: usa MP4, WebM ou MOV de até 50 MB.');
+      return null;
+    }
+    setBusy(true); setUploading(true); setError('');
+    setNotice('Enviando o vídeo… espera um pouquinho.');
+    try {
+      const token = await user.getIdToken();
+      const authRes = await fetch('/api/imagekit-auth', { headers: { Authorization: `Bearer ${token}` } });
+      if (!authRes.ok) throw new Error('auth');
+      const { signature, expire, token: ikToken, publicKey } = await authRes.json();
+      const body = new FormData();
+      body.append('file', file); body.append('fileName', file.name);
+      body.append('publicKey', publicKey); body.append('signature', signature);
+      body.append('expire', String(expire)); body.append('token', ikToken);
+      body.append('folder', '/luis-portfolio');
+      const up = await fetch('https://upload.imagekit.io/api/v1/files/upload', { method: 'POST', body });
+      const data = await up.json();
+      if (!up.ok || !data.url) throw new Error('upload');
+      if (onDone) onDone(data.url);
+      setNotice('Vídeo enviado e aplicado ✓ Confira na prévia e salve para publicar.');
+      setBusy(false); setUploading(false);
+      return data.url;
+    } catch { setNotice(''); setError('O vídeo não subiu. Tenta de novo ou cole a URL do vídeo.'); }
     setBusy(false); setUploading(false);
     return null;
   };
@@ -289,7 +335,16 @@ export default function Admin() {
     ['feedView', 'Feed do projeto — botão ver feed'], ['feedBack', 'Feed do projeto — voltar pro site'],
     ['feedShare', 'Feed do projeto — compartilhar'], ['feedCopied', 'Feed do projeto — link copiado'],
     ['feedLike', 'Feed do projeto — curtir'], ['feedPosts', 'Feed do projeto — publicações'],
-    ['feedEmpty', 'Feed do projeto — vazio'], 
+    ['feedEmpty', 'Feed do projeto — vazio'],
+    ['feedTab', 'Feed — aba Feed'], ['videosTab', 'Feed — aba Vídeos'], ['storiesLabel', 'Feed — stories'],
+    ['commentsLabel', 'Comentários — título'], ['commentName', 'Comentários — campo nome'],
+    ['commentWork', 'Comentários — campo local de trabalho'], ['commentPlaceholder', 'Comentários — campo comentário'],
+    ['commentSend', 'Comentários — botão'], ['commentEmpty', 'Comentários — vazio'],
+    ['commentThanks', 'Comentários — publicado'], ['commentError', 'Comentários — erro'], ['commentWait', 'Comentários — esperar'],
+    ['testimonialsSub', 'Depoimentos — chapéu'], ['testimonialsTitle', 'Depoimentos — título'],
+    ['deliveredLabel', 'Contador — projetos entregues'], ['deliveredText', 'Contador — texto'],
+    ['notFoundTitle', '404 — título'], ['notFoundText', '404 — texto'], ['notFoundBack', '404 — botão'],
+    ['whatsappLabel', 'Botão flutuante — WhatsApp'],
   ];
 
   const saveTexts = async (e) => {
@@ -361,7 +416,7 @@ export default function Admin() {
       // legenda que não mudou reaproveita a tradução já salva.
       const projectFeedsOut = {};
       for (const [pid, posts] of Object.entries(projectFeeds || {})) {
-        const clean = (Array.isArray(posts) ? posts : []).filter((post) => post && post.image);
+        const clean = (Array.isArray(posts) ? posts : []).filter((post) => post && (post.image || post.video || post.media));
         if (!clean.length) continue;
         projectFeedsOut[pid] = [];
         for (const post of clean.slice(0, 60)) {
@@ -370,11 +425,39 @@ export default function Admin() {
           if (!pt) caption = { pt: '', en: '', es: '', fr: '', zh: '', sw: '' };
           else if (post.caption?.en) caption = { ...post.caption, pt };
           else { const r = await translateAll(pt); if (!r.allOk) allOk = false; caption = r.out; }
-          projectFeedsOut[pid].push({ id: String(post.id || `post-${Date.now()}`), image: String(post.image).slice(0, 2048), caption });
+          const media = String(post.video || post.media || post.image).slice(0, 2048);
+          const type = post.type === 'video' || post.video || /\.(mp4|webm|mov)(\?|#|$)/i.test(media) ? 'video' : 'image';
+          projectFeedsOut[pid].push({ id: String(post.id || `post-${Date.now()}`), type, image: type === 'image' ? media : String(post.image || '').slice(0, 2048), video: type === 'video' ? media : '', caption });
         }
       }
+      const projectStoriesOut = {};
+      for (const [pid, stories] of Object.entries(projectStories || {})) {
+        const clean = (Array.isArray(stories) ? stories : []).filter((st) => st && (st.image || st.video || st.media));
+        if (!clean.length) continue;
+        projectStoriesOut[pid] = [];
+        for (const st of clean.slice(0, 30)) {
+          const pt = (st.caption?.pt || '').trim().slice(0, 500);
+          let caption;
+          if (!pt) caption = { pt: '', en: '', es: '', fr: '', zh: '', sw: '' };
+          else if (st.caption?.en) caption = { ...st.caption, pt };
+          else { const r = await translateAll(pt); if (!r.allOk) allOk = false; caption = r.out; }
+          const media = String(st.video || st.media || st.image).slice(0, 2048);
+          const type = st.type === 'video' || st.video || /\.(mp4|webm|mov)(\?|#|$)/i.test(media) ? 'video' : 'image';
+          projectStoriesOut[pid].push({ id: String(st.id || `story-${Date.now()}`), type, image: type === 'image' ? media : '', video: type === 'video' ? media : '', caption });
+        }
+      }
+      const testimonialsOut = [];
+      for (const tm of testimonials) {
+        if (!tm.text?.trim() && !tm.name?.trim()) continue;
+        testimonialsOut.push({
+          id: tm.id,
+          name: await trField(tm.name, '', null),
+          role: await trField(tm.role, '', null),
+          text: await trField(tm.text, '', null),
+        });
+      }
       const apps = appsText.split(',').map((a) => a.trim()).filter(Boolean);
-      const savedTexts = { ...byLang, apps, services: servicesOut, combos: combosOut, heroImages, siteImages, skills: skillsOut, experiences: expsOut, projectFeeds: projectFeedsOut };
+      const savedTexts = { ...byLang, apps, services: servicesOut, combos: combosOut, heroImages, siteImages, skills: skillsOut, experiences: expsOut, projectFeeds: projectFeedsOut, projectStories: projectStoriesOut, testimonials: testimonialsOut, deliveredProjects: Math.max(0, Math.min(100000, Number(deliveredProjects) || 0)) };
       await setDoc(doc(db, 'settings', 'texts'), savedTexts, { merge: true });
       writeContentCache({ texts: savedTexts });
       setDirty(false);
@@ -474,6 +557,12 @@ export default function Admin() {
     onEditProject: (pr) => { setForm({ ...emptyProject(), ...pr }); setEditingId(pr.id); setProjectModal(true); },
     onDeleteProject: removeProject,
     onEditFeed: (pr) => setFeedModalId(pr.id),
+    testimonials,
+    deliveredProjects,
+    onDeliveredProjects: (v) => { setDeliveredProjects(v); markDirty(); },
+    onTestimonialField: (id, field, value) => { setTestimonials((cur) => cur.map((x) => (x.id === id ? { ...x, [field]: value } : x))); markDirty(); },
+    onAddTestimonial: () => { setTestimonials((cur) => [...cur, { id: `depoimento-${Date.now()}`, name: 'Nome do cliente', role: 'Cargo / empresa', text: 'Escreva o depoimento aqui.' }]); markDirty(); },
+    onDeleteTestimonial: (tm) => { if (window.confirm('Excluir este depoimento?')) { setTestimonials((cur) => cur.filter((x) => x.id !== tm.id)); markDirty(); } },
     onSeedDefaults: seedDefaults,
   };
 
@@ -529,6 +618,38 @@ export default function Admin() {
   const feedProject = feedModalId ? projects.find((pr) => pr.id === feedModalId) : null;
   const feedPostsEdit = feedModalId && Array.isArray(projectFeeds[feedModalId]) ? projectFeeds[feedModalId] : [];
   const setFeedPosts = (posts) => { setProjectFeeds((cur) => ({ ...cur, [feedModalId]: posts })); markDirty(); };
+  const feedStoriesEdit = feedModalId && Array.isArray(projectStories[feedModalId]) ? projectStories[feedModalId] : [];
+  const setFeedStories = (stories) => { setProjectStories((cur) => ({ ...cur, [feedModalId]: stories })); markDirty(); };
+  const deleteComment = async (c) => {
+    if (!window.confirm(`Excluir o comentário de "${c.name}"?`)) return;
+    try {
+      const { doc, deleteDoc } = await import('firebase/firestore');
+      await deleteDoc(doc(db, 'comments', c.id));
+      setComments((cur) => cur.filter((x) => x.id !== c.id));
+      setNotice('Comentário excluído ✓');
+    } catch { setError('Não consegui excluir o comentário.'); }
+  };
+  const commentsModal = commentsOpen && (
+    <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="Moderar comentários"
+      onClick={(e) => { if (e.target === e.currentTarget) setCommentsOpen(false); }}>
+      <div className="modal-card feed-edit-card">
+        <div className="modal-head">
+          <h2>Comentários ({comments.length})</h2>
+          <button type="button" className="modal-close" aria-label="Fechar" onClick={() => setCommentsOpen(false)}>×</button>
+        </div>
+        <p className="admin-hint">Comentários publicados nos feeds dos projetos. Exclua os que não quiser no site.</p>
+        {comments.length === 0 && <p className="admin-hint">Nenhum comentário ainda.</p>}
+        <ul className="admin-list comments-admin-list">
+          {comments.map((c) => (
+            <li key={c.id}>
+              <span><b>{c.name}</b>{c.workplace ? <small>{c.workplace}</small> : null}<small>{c.comment}</small></span>
+              <button type="button" onClick={() => deleteComment(c)}>Excluir</button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
   const feedModal = feedProject && (
     <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="Editar feed do projeto"
       onClick={(e) => { if (e.target === e.currentTarget) setFeedModalId(null); }}>
@@ -537,27 +658,91 @@ export default function Admin() {
           <h2>Feed — {feedProject.title?.pt || 'projeto'}</h2>
           <button type="button" className="modal-close" aria-label="Fechar" onClick={() => setFeedModalId(null)}>×</button>
         </div>
-        <p className="admin-hint">Adicione as fotos e legendas que aparecem no feed deste projeto, estilo Instagram, no formato novo 1080×1350. Escreva a legenda só em português — a tradução é automática ao salvar. Depois de mexer aqui, toque em salvar para publicar.</p>
+        <p className="admin-hint">Adicione fotos ou vídeos e legendas do feed deste projeto, no formato 1080×1350. A aba Vídeos mostra só as publicações de vídeo. Escreva a legenda só em português — a tradução é automática ao salvar. Depois de mexer aqui, toque em salvar para publicar.</p>
+        <h3>Stories do projeto</h3>
+        <p className="admin-hint">Stories aparecem nas bolinhas no topo do feed. Se não adicionar nenhum, o site usa as publicações do feed como stories.</p>
+        {feedStoriesEdit.map((story, i) => (
+          <fieldset key={story.id} className="feed-edit-post">
+            <legend>Story {i + 1}</legend>
+            {(story.video || story.type === 'video')
+              ? <video className="admin-preview feed-edit-preview" src={story.video || story.media} controls playsInline preload="metadata" />
+              : story.image ? <img className="admin-preview feed-edit-preview story-edit-preview" src={story.image} alt="Prévia do story" /> : null}
+            <label>Tipo
+              <select value={story.type || (story.video ? 'video' : 'image')}
+                onChange={(e) => setFeedStories(feedStoriesEdit.map((x) => (x.id === story.id ? { ...x, type: e.target.value } : x)))}>
+                <option value="image">Foto</option><option value="video">Vídeo</option>
+              </select>
+            </label>
+            <label>{(story.type === 'video' || story.video) ? 'Vídeo do story (MP4/WebM/MOV até 50 MB)' : 'Foto do story (9:16)'}
+              <span className="file-picker">
+                <span>{(story.image || story.video) ? 'Trocar arquivo' : 'Escolher arquivo'}</span>
+                <input type="file" accept={(story.type === 'video' || story.video) ? 'video/mp4,video/webm,video/quicktime' : 'image/jpeg,image/png,image/webp,image/gif,image/avif'} onChange={(e) => {
+                  const file = e.target.files[0]; e.target.value = '';
+                  if (story.type === 'video' || story.video) {
+                    uploadVideo(file, (url) => setFeedStories(feedStoriesEdit.map((x) => (x.id === story.id ? { ...x, type: 'video', video: url, image: '' } : x))));
+                  } else {
+                    startCrop(file, 9 / 16, 'foto do story (9:16)', async (cropped) => {
+                      const url = await uploadImage(cropped, () => {});
+                      if (url) setFeedStories(feedStoriesEdit.map((x) => (x.id === story.id ? { ...x, type: 'image', image: url, video: '' } : x)));
+                    }, { w: 1080, h: 1920 });
+                  }
+                }} />
+              </span>
+            </label>
+            <label>Ou URL
+              <input type="url" maxLength={2048} value={story.video || story.image || ''} placeholder="https://…"
+                onChange={(e) => setFeedStories(feedStoriesEdit.map((x) => (x.id === story.id
+                  ? ((x.type === 'video' || x.video) ? { ...x, type: 'video', video: e.target.value } : { ...x, type: 'image', image: e.target.value })
+                  : x)))} />
+            </label>
+            <label>Legenda do story
+              <textarea rows={2} maxLength={500} value={story.caption?.pt || ''}
+                onChange={(e) => setFeedStories(feedStoriesEdit.map((x) => (x.id === story.id ? { ...x, caption: { pt: e.target.value } } : x)))} />
+            </label>
+            <div className="admin-actions">
+              <button type="button" className="editor-tool-btn danger"
+                onClick={() => { if (window.confirm('Excluir este story?')) setFeedStories(feedStoriesEdit.filter((x) => x.id !== story.id)); }}>Excluir story</button>
+            </div>
+          </fieldset>
+        ))}
+        <div className="admin-actions">
+          <button type="button" className="btn ghost" onClick={() => setFeedStories([...feedStoriesEdit, { id: `story-${Date.now()}`, type: 'image', image: '', video: '', caption: { pt: '' } }])}>+ Adicionar story</button>
+        </div>
+        <h3>Publicações do feed</h3>
         {feedPostsEdit.length === 0 && <p className="admin-hint">Nenhuma publicação ainda — no site, o feed mostra a foto de capa do projeto até você adicionar a primeira.</p>}
         {feedPostsEdit.map((post, i) => (
           <fieldset key={post.id} className="feed-edit-post">
             <legend>Publicação {i + 1}</legend>
-            {post.image && <img className="admin-preview feed-edit-preview" src={post.image} alt="Prévia da publicação" />}
-            <label>Foto da publicação
+            {(post.video || post.type === 'video')
+              ? <video className="admin-preview feed-edit-preview" src={post.video || post.media} controls playsInline preload="metadata" />
+              : post.image ? <img className="admin-preview feed-edit-preview" src={post.image} alt="Prévia da publicação" /> : null}
+            <label>Tipo da publicação
+              <select value={post.type || (post.video ? 'video' : 'image')}
+                onChange={(e) => setFeedPosts(feedPostsEdit.map((x) => (x.id === post.id ? { ...x, type: e.target.value } : x)))}>
+                <option value="image">Foto</option><option value="video">Vídeo</option>
+              </select>
+            </label>
+            <label>{(post.type === 'video' || post.video) ? 'Vídeo da publicação (MP4/WebM/MOV até 50 MB)' : 'Foto da publicação (1080×1350)'}
               <span className="file-picker">
-                <span>{post.image ? 'Trocar imagem' : 'Escolher imagem'}</span>
-                <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" onChange={(e) => {
+                <span>{(post.image || post.video) ? 'Trocar arquivo' : 'Escolher arquivo'}</span>
+                <input type="file" accept={(post.type === 'video' || post.video) ? 'video/mp4,video/webm,video/quicktime' : 'image/jpeg,image/png,image/webp,image/gif,image/avif'} onChange={(e) => {
                   const file = e.target.files[0]; e.target.value = '';
-                  startCrop(file, 1080 / 1350, 'foto do feed (1080×1350)', async (cropped) => {
-                    const url = await uploadImage(cropped, () => {});
-                    if (url) setFeedPosts(feedPostsEdit.map((x) => (x.id === post.id ? { ...x, image: url } : x)));
-                  }, { w: 1080, h: 1350 });
+                  if (post.type === 'video' || post.video) {
+                    uploadVideo(file, (url) => setFeedPosts(feedPostsEdit.map((x) => (x.id === post.id ? { ...x, type: 'video', video: url } : x))));
+                  } else {
+                    startCrop(file, 1080 / 1350, 'foto do feed (1080×1350)', async (cropped) => {
+                      const url = await uploadImage(cropped, () => {});
+                      if (url) setFeedPosts(feedPostsEdit.map((x) => (x.id === post.id ? { ...x, type: 'image', image: url, video: '' } : x)));
+                    }, { w: 1080, h: 1350 });
+                  }
                 }} />
               </span>
             </label>
-            <label>Ou URL da imagem
-              <input type="url" maxLength={2048} value={post.image || ''} placeholder="https://…"
-                onChange={(e) => setFeedPosts(feedPostsEdit.map((x) => (x.id === post.id ? { ...x, image: e.target.value } : x)))} />
+            <label>Ou URL {(post.type === 'video' || post.video) ? 'do vídeo' : 'da imagem'}
+              <input type="url" maxLength={2048} value={post.video || post.image || ''} placeholder="https://…"
+                onChange={(e) => setFeedPosts(feedPostsEdit.map((x) => (x.id === post.id
+                  ? ((x.type === 'video' || x.video) ? { ...x, type: 'video', video: e.target.value } : { ...x, type: 'image', image: e.target.value })
+                  : x)))} />
             </label>
             <label>Legenda
               <textarea rows={3} maxLength={1000} value={post.caption?.pt || ''} placeholder="Escreva a legenda da publicação…"
@@ -574,7 +759,7 @@ export default function Admin() {
           </fieldset>
         ))}
         <div className="admin-actions">
-          <button type="button" className="btn" onClick={() => setFeedPosts([...feedPostsEdit, { id: `post-${Date.now()}`, image: '', caption: { pt: '' } }])}>
+          <button type="button" className="btn" onClick={() => setFeedPosts([...feedPostsEdit, { id: `post-${Date.now()}`, type: 'image', image: '', video: '', caption: { pt: '' } }])}>
             + Adicionar publicação
           </button>
           <button type="button" className="btn ghost" onClick={() => { setFeedModalId(null); setNotice('Feed mexido na prévia ✓ Toque em salvar para publicar no site.'); }}>Pronto</button>
@@ -649,6 +834,7 @@ export default function Admin() {
             {busy ? 'Salvando e traduzindo…' : dirty ? 'Salvar alterações ●' : 'Salvar alterações'}
           </button>
           <button type="button" className="editor-tool-btn" onClick={editorHandlers.onNewProject}>+ Novo projeto</button>
+          <button type="button" className="editor-tool-btn" onClick={() => setCommentsOpen(true)}>Comentários ({comments.length})</button>
           <button type="button" className="editor-tool-btn" onClick={() => setView('classic')}>Admin clássico</button>
           <a className="editor-tool-btn" href="/">Ver site</a>
           <button type="button" className="editor-tool-btn" onClick={logout}>Sair</button>
@@ -661,6 +847,7 @@ export default function Admin() {
         )}
         <App editor={editorHandlers} />
         {feedModal}
+        {commentsModal}
         {cropper}
         {uploadToast}
         {heroModal !== null && (
@@ -760,6 +947,31 @@ export default function Admin() {
       </section>
 
       <section className="admin-box">
+        <h2>Contador, depoimentos e comentários</h2>
+        <div className="admin-form">
+          <label>Projetos entregues (contador animado)
+            <input type="number" min="0" max="100000" value={deliveredProjects}
+              onChange={(e) => { setDeliveredProjects(e.target.value); markDirty(); }} />
+          </label>
+          <h3>Depoimentos de clientes</h3>
+          {testimonials.map((tm, i) => (
+            <fieldset key={tm.id}>
+              <legend>{tm.name || `Depoimento ${i + 1}`}</legend>
+              <label>Nome<input value={tm.name} maxLength={80} onChange={(e) => { setTestimonials(testimonials.map((x, j) => (j === i ? { ...x, name: e.target.value } : x))); markDirty(); }} /></label>
+              <label>Cargo / empresa<input value={tm.role} maxLength={120} onChange={(e) => { setTestimonials(testimonials.map((x, j) => (j === i ? { ...x, role: e.target.value } : x))); markDirty(); }} /></label>
+              <label>Depoimento<textarea value={tm.text} maxLength={1000} rows={3} onChange={(e) => { setTestimonials(testimonials.map((x, j) => (j === i ? { ...x, text: e.target.value } : x))); markDirty(); }} /></label>
+              <button type="button" className="edit-remove-card" onClick={() => { if (window.confirm('Excluir este depoimento?')) { setTestimonials(testimonials.filter((x) => x.id !== tm.id)); markDirty(); } }}>Excluir depoimento</button>
+            </fieldset>
+          ))}
+          <div className="admin-actions">
+            <button type="button" className="btn ghost" onClick={() => { setTestimonials([...testimonials, { id: `depoimento-${Date.now()}`, name: '', role: '', text: '' }]); markDirty(); }}>+ Adicionar depoimento</button>
+            <button type="button" className="btn ghost" onClick={() => setCommentsOpen(true)}>Moderar comentários ({comments.length})</button>
+          </div>
+          <p className="admin-hint">Depois de mexer no contador ou nos depoimentos, salve em "Salvar textos e valores" abaixo.</p>
+        </div>
+      </section>
+
+      <section className="admin-box">
         <h2>Textos do site</h2>
         <form onSubmit={saveTexts} className="admin-form">
           <p className="admin-hint">Edite cada área do site só em português — a tradução pra inglês, espanhol, francês, mandarim e suaíli é automática ao salvar.</p>
@@ -806,6 +1018,7 @@ export default function Admin() {
         </form>
       </section>
       {feedModal}
+      {commentsModal}
       {cropper}
       {uploadToast}
     </div>

@@ -130,6 +130,26 @@ function ShareIcon() {
     </svg>
   );
 }
+function CommentIcon() {
+  return (<svg viewBox="0 0 24 24" width="25" height="25" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" /></svg>);
+}
+function WhatsAppIcon() {
+  return (<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" fill="currentColor"><path d="M16 3C9.4 3 4 8.3 4 14.9c0 2.4.7 4.7 2 6.7L4 29l7.6-2c1.3.7 2.9 1.1 4.4 1.1 6.6 0 12-5.3 12-11.9S22.6 3 16 3zm0 21.7c-1.4 0-2.8-.4-4-1.1l-.3-.2-3 .8.8-2.9-.2-.3a9.7 9.7 0 0 1-1.5-5.2C7.8 10.4 11.5 6.8 16 6.8s8.2 3.6 8.2 8.1-3.7 9.8-8.2 9.8zm4.5-7.3c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1-.2.3-.6.8-.8 1-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.4 0-.5l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.9.9-1.1 2.1-.2 3.7a11.6 11.6 0 0 0 4.5 4c1.7.8 2.3.9 3.1.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2 0-.1-.2-.2-.4-.3z"/></svg>);
+}
+export function NotFound() {
+  const lang = localStorage.getItem('luis-portfolio-lang') || 'pt';
+  const t = T[lang] || T.pt;
+  return (
+    <div className="page notfound-page">
+      <main className="notfound-card">
+        <span className="notfound-code">404</span>
+        <h1>{t.notFoundTitle || T.pt.notFoundTitle}</h1>
+        <p>{t.notFoundText || T.pt.notFoundText}</p>
+        <a className="btn" href="/">{t.notFoundBack || T.pt.notFoundBack}</a>
+      </main>
+    </div>
+  );
+}
 function ThemeIcon({ dark }) {
   return dark ? (
     <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none"
@@ -362,6 +382,14 @@ export default function App({ editor = null }) {
   const [feedSlug, setFeedSlug] = useState(() => (editing ? null : slugFromPath()));
   const [likedPosts, setLikedPosts] = useState(() => new Set());
   const [shareMsg, setShareMsg] = useState('');
+  const [feedTab, setFeedTab] = useState('feed');
+  const [storyIndex, setStoryIndex] = useState(null);
+  const [comments, setComments] = useState([]);
+  const [commentForms, setCommentForms] = useState({});
+  const [commentMsg, setCommentMsg] = useState({});
+  const [openComments, setOpenComments] = useState(() => new Set());
+  const [deliveredShown, setDeliveredShown] = useState(0);
+  const deliveredRef = useRef(null);
   const combosRef = useRef(null);
   const comboDrag = useRef(null);
   const [fxChoice, setFxChoice] = useState(() => localStorage.getItem('luis-portfolio-currency') || '');
@@ -412,6 +440,33 @@ export default function App({ editor = null }) {
     };
   }, []);
 
+
+  // Cursor personalizado só no computador (mouse fino): anel azul que
+  // segue o ponteiro e cresce sobre botões/links. Celular não é afetado.
+  useEffect(() => {
+    if (editing || !window.matchMedia?.('(hover:hover) and (pointer:fine)').matches) return undefined;
+    const dot = document.createElement('div'); dot.className = 'custom-cursor-dot';
+    const ring = document.createElement('div'); ring.className = 'custom-cursor-ring';
+    document.body.append(dot, ring);
+    let x = -100; let y = -100; let rx = -100; let ry = -100; let raf = 0;
+    const loop = () => {
+      rx += (x - rx) * 0.18; ry += (y - ry) * 0.18;
+      dot.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
+      ring.style.transform = `translate(${rx}px,${ry}px) translate(-50%,-50%)`;
+      raf = requestAnimationFrame(loop);
+    };
+    const move = (e) => {
+      x = e.clientX; y = e.clientY;
+      const hot = e.target.closest?.('a,button,[role="button"],input,textarea,select,label');
+      ring.classList.toggle('hot', !!hot);
+      document.body.classList.add('cursor-on');
+    };
+    const leave = () => document.body.classList.remove('cursor-on');
+    window.addEventListener('mousemove', move, { passive: true });
+    document.addEventListener('mouseleave', leave);
+    raf = requestAnimationFrame(loop);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('mousemove', move); document.removeEventListener('mouseleave', leave); dot.remove(); ring.remove(); document.body.classList.remove('cursor-on'); };
+  }, [editing]);
 
   useEffect(() => {
     if (editing) return undefined;
@@ -717,20 +772,32 @@ export default function App({ editor = null }) {
   const feedProject = !editing && feedSlug
     ? shownProjects.find((p) => projectSlug(p, shownProjects) === feedSlug || p.id === feedSlug)
     : null;
+  const normalizePost = (post) => {
+    const media = post?.video || post?.media || post?.image || '';
+    const type = post?.type === 'video' || post?.video || /\.(mp4|webm|mov)(\?|#|$)/i.test(media) ? 'video' : 'image';
+    return { ...post, media, type, image: post?.image || (type === 'image' ? media : '') };
+  };
   const feedPostsRaw = feedProject && Array.isArray(texts.projectFeeds?.[feedProject.id])
-    ? texts.projectFeeds[feedProject.id].filter((post) => post && post.image)
+    ? texts.projectFeeds[feedProject.id].filter((post) => post && (post.image || post.video || post.media)).map(normalizePost)
     : [];
-  const feedPosts = feedProject
-    ? (feedPostsRaw.length ? feedPostsRaw : [{ id: 'capa', image: feedProject.image, caption: feedProject.description }])
+  const allFeedPosts = feedProject
+    ? (feedPostsRaw.length ? feedPostsRaw : [normalizePost({ id: 'capa', image: feedProject.image, caption: feedProject.description })])
     : [];
+  const feedPosts = feedTab === 'videos' ? allFeedPosts.filter((post) => post.type === 'video') : allFeedPosts;
+  const storiesRaw = feedProject && Array.isArray(texts.projectStories?.[feedProject.id])
+    ? texts.projectStories[feedProject.id].filter((st) => st && (st.image || st.video || st.media)).map(normalizePost)
+    : [];
+  const feedStories = feedProject ? (storiesRaw.length ? storiesRaw : allFeedPosts.slice(0, 8)) : [];
+  const testimonials = editing ? editor.testimonials : (Array.isArray(texts.testimonials) ? texts.testimonials : []);
+  const deliveredTotal = editing ? Number(editor.deliveredProjects || 0) : Number(texts.deliveredProjects || shownProjects.length || 0);
   const openFeed = (p) => {
     if (editing) return;
     const slug = projectSlug(p, shownProjects);
-    setFeedSlug(slug); setShareMsg('');
+    setFeedSlug(slug); setShareMsg(''); setFeedTab('feed'); setStoryIndex(null);
     window.history.pushState({}, '', `/projeto/${slug}`);
   };
   const closeFeed = () => {
-    setFeedSlug(null);
+    setFeedSlug(null); setStoryIndex(null);
     window.history.pushState({}, '', '/');
   };
   const toggleLike = (postId) => setLikedPosts((cur) => {
@@ -753,6 +820,76 @@ export default function App({ editor = null }) {
       } catch { window.prompt(url, url); }
     }
   };
+  // Comentários salvos no Firestore (todo mundo vê; moderação no /admin).
+  useEffect(() => {
+    if (editing || !feedProject?.id) { setComments([]); return undefined; }
+    let unsub; let cancelled = false;
+    (async () => {
+      try {
+        const [{ db, firebaseReady }, { collection, query, where, onSnapshot }] = await Promise.all([
+          import('./firebase.js'), import('firebase/firestore'),
+        ]);
+        if (!firebaseReady || !db || cancelled) return;
+        unsub = onSnapshot(query(collection(db, 'comments'), where('projectId', '==', feedProject.id)),
+          (snap) => {
+            const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            list.sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0));
+            if (!cancelled) setComments(list.slice(-300));
+          }, () => {});
+      } catch { /* sem comentários se o Firebase falhar */ }
+    })();
+    return () => { cancelled = true; if (unsub) unsub(); };
+  }, [editing, feedProject?.id]);
+  const submitComment = async (e, post) => {
+    e.preventDefault();
+    const form = commentForms[post.id] || {};
+    const name = (form.name || '').trim().slice(0, 60);
+    const workplace = (form.workplace || '').trim().slice(0, 80);
+    const comment = (form.comment || '').trim().slice(0, 500);
+    if (form.website) return; // honeypot anti-spam
+    if (!name || !comment) { setCommentMsg((cur) => ({ ...cur, [post.id]: t.commentError || T.pt.commentError })); return; }
+    if ((comment.match(/https?:\/\//gi) || []).length > 2) { setCommentMsg((cur) => ({ ...cur, [post.id]: t.commentError || T.pt.commentError })); return; }
+    const last = Number(localStorage.getItem('luis-portfolio-last-comment') || 0);
+    if (Date.now() - last < 30000) { setCommentMsg((cur) => ({ ...cur, [post.id]: t.commentWait || T.pt.commentWait })); return; }
+    try {
+      const [{ db }, { collection, addDoc, serverTimestamp }] = await Promise.all([
+        import('./firebase.js'), import('firebase/firestore'),
+      ]);
+      await addDoc(collection(db, 'comments'), {
+        projectId: feedProject.id, postId: String(post.id), name, workplace, comment,
+        createdAt: serverTimestamp(),
+      });
+      localStorage.setItem('luis-portfolio-last-comment', String(Date.now()));
+      setCommentForms((cur) => ({ ...cur, [post.id]: { name, workplace, comment: '', website: '' } }));
+      setCommentMsg((cur) => ({ ...cur, [post.id]: t.commentThanks || T.pt.commentThanks }));
+    } catch { setCommentMsg((cur) => ({ ...cur, [post.id]: t.commentError || T.pt.commentError })); }
+  };
+  // Stories: imagem avança sozinha em 5s; vídeo avança ao terminar.
+  useEffect(() => {
+    if (storyIndex === null || !feedStories[storyIndex] || feedStories[storyIndex].type === 'video') return undefined;
+    const timer = setTimeout(() => setStoryIndex((cur) => (cur === null || cur >= feedStories.length - 1 ? null : cur + 1)), 5000);
+    return () => clearTimeout(timer);
+  }, [storyIndex, feedStories.length]);
+  // Contador animado de projetos entregues ao entrar na tela.
+  useEffect(() => {
+    const el = deliveredRef.current;
+    if (!el || editing) { setDeliveredShown(deliveredTotal); return undefined; }
+    let raf = 0;
+    const io = new IntersectionObserver((entries) => {
+      if (!entries[0].isIntersecting) return;
+      io.disconnect();
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setDeliveredShown(deliveredTotal); return; }
+      const start = performance.now();
+      const tick = (now) => {
+        const k = Math.min(1, (now - start) / 1600);
+        setDeliveredShown(Math.round(deliveredTotal * (1 - Math.pow(1 - k, 3))));
+        if (k < 1) raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    }, { threshold: 0.35 });
+    io.observe(el);
+    return () => { io.disconnect(); cancelAnimationFrame(raf); };
+  }, [deliveredTotal, editing]);
   const estChosen = services.filter((sv) => estSelected.includes(sv.id));
   const estTotal = estChosen.reduce((sum, sv) => sum + sv.price, 0);
   const toggleService = (id) => setEstSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
@@ -903,6 +1040,45 @@ export default function App({ editor = null }) {
             ))}
           </div>
         </section>
+
+        <section className="section delivered-section" ref={deliveredRef} aria-label={t.deliveredLabel || T.pt.deliveredLabel}>
+          <div className="delivered-card reveal">
+            {editing ? (
+              <span className="delivered-num"><input type="number" min="0" max="100000" value={editor.deliveredProjects}
+                aria-label="Projetos entregues" onChange={(e) => editor.onDeliveredProjects(e.target.value)} />+</span>
+            ) : <span className="delivered-num">{deliveredShown}+</span>}
+            <div>
+              <Editable as="h2" value={t.deliveredLabel || T.pt.deliveredLabel} onCommit={onText('deliveredLabel')} />
+              <Editable as="p" multiline value={t.deliveredText || T.pt.deliveredText} onCommit={onText('deliveredText')} />
+            </div>
+          </div>
+        </section>
+
+        {(editing || testimonials.length > 0) && (
+          <section id="depoimentos" className="section">
+            <Editable as="p" className="eyebrow reveal" value={t.testimonialsSub || T.pt.testimonialsSub} onCommit={onText('testimonialsSub')} />
+            <h2 className="section-title reveal"><Title k="testimonialsTitle" /></h2>
+            <div className="testimonials">
+              {testimonials.map((tm) => (
+                <blockquote key={tm.id} className="testimonial reveal">
+                  <span className="testimonial-mark" aria-hidden="true">“</span>
+                  <Editable as="p" multiline value={editing ? tm.text : pick(tm.text)} onCommit={editing ? (v) => editor.onTestimonialField(tm.id, 'text', v) : undefined} />
+                  <footer>
+                    <Editable as="b" value={editing ? tm.name : pick(tm.name)} onCommit={editing ? (v) => editor.onTestimonialField(tm.id, 'name', v) : undefined} />
+                    <Editable as="span" value={editing ? tm.role : pick(tm.role)} onCommit={editing ? (v) => editor.onTestimonialField(tm.id, 'role', v) : undefined} />
+                  </footer>
+                  {editing && <button type="button" className="edit-remove-card" onClick={() => editor.onDeleteTestimonial(tm)}>Excluir depoimento</button>}
+                </blockquote>
+              ))}
+            </div>
+            {editing && (
+              <div className="edit-add-row left">
+                <button type="button" className="edit-add-btn big" onClick={editor.onAddTestimonial}>+ Adicionar depoimento</button>
+                <span className="edit-hint">Clique no texto, nome e cargo/empresa para editar</span>
+              </div>
+            )}
+          </section>
+        )}
 
         <section id="sobre" className="section split">
           <figure className={`polaroid reveal ${editing ? 'editable-photo' : ''}`} title={editing ? 'Clique duas vezes para trocar esta foto' : undefined}
@@ -1175,6 +1351,16 @@ export default function App({ editor = null }) {
             <div className="feed-tabs">
               <span className="feed-foryou" aria-current="page">For You</span>
             </div>
+            <div className="feed-mode-tabs" role="tablist" aria-label="Feed">
+              <button type="button" role="tab" aria-selected={feedTab === 'feed'}
+                className={feedTab === 'feed' ? 'active' : ''} onClick={() => setFeedTab('feed')}>
+                {t.feedTab || T.pt.feedTab}
+              </button>
+              <button type="button" role="tab" aria-selected={feedTab === 'videos'}
+                className={feedTab === 'videos' ? 'active' : ''} onClick={() => setFeedTab('videos')}>
+                {t.videosTab || T.pt.videosTab}
+              </button>
+            </div>
           </div>
           {shareMsg && <p className="feed-copied" role="status">{shareMsg}</p>}
           {!feedProject ? (
@@ -1184,20 +1370,52 @@ export default function App({ editor = null }) {
             </div>
           ) : (
             <div className="feed-scroll">
-              {feedPosts.map((post) => (
+              {feedStories.length > 0 && (
+                <div className="stories-row" aria-label={t.storiesLabel || T.pt.storiesLabel}>
+                  {feedStories.map((story, i) => (
+                    <button type="button" key={story.id} className="story-bubble" onClick={() => setStoryIndex(i)}
+                      aria-label={`${t.storiesLabel || T.pt.storiesLabel} ${i + 1}`}>
+                      <span className="story-ring">
+                        {story.type === 'video'
+                          ? <video src={story.media} muted playsInline preload="metadata" />
+                          : <img src={story.media} alt="" loading="lazy" draggable={false} />}
+                      </span>
+                      <small>{pick(feedProject.title)}</small>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {feedPosts.length === 0 && <p className="feed-empty-tab">{t.feedEmpty || T.pt.feedEmpty}</p>}
+              {feedPosts.map((post) => {
+                const postComments = comments.filter((c) => String(c.postId) === String(post.id));
+                const form = commentForms[post.id] || {};
+                const setForm = (patch) => setCommentForms((cur) => ({ ...cur, [post.id]: { ...(cur[post.id] || {}), ...patch } }));
+                return (
                 <article className="feed-post" key={post.id}>
                   <header className="feed-post-head">
                     <span className="feed-avatar small"><Photo src={feedProject.image} alt="" ready={contentReady} /></span>
                     <b>{pick(feedProject.title)}</b>
                   </header>
                   <div className="feed-post-img" onDoubleClick={() => toggleLike(post.id)}>
-                    <img src={post.image} alt={pick(post.caption) || ''} loading="lazy" draggable={false} />
+                    {post.type === 'video' ? (
+                      <video src={post.media} poster={post.image || undefined} controls playsInline preload="metadata" />
+                    ) : (
+                      <img src={post.media} alt={pick(post.caption) || ''} loading="lazy" draggable={false} />
+                    )}
                   </div>
                   <div className="feed-post-actions">
                     <button type="button" className={`feed-like ${likedPosts.has(post.id) ? 'liked' : ''}`}
                       onClick={() => toggleLike(post.id)} aria-pressed={likedPosts.has(post.id)}
                       aria-label={t.feedLike || T.pt.feedLike} title={t.feedLike || T.pt.feedLike}>
                       <HeartIcon filled={likedPosts.has(post.id)} />
+                    </button>
+                    <button type="button" className="feed-share" onClick={() => setOpenComments((cur) => {
+                      const next = new Set(cur);
+                      if (next.has(post.id)) next.delete(post.id); else next.add(post.id);
+                      return next;
+                    })} aria-expanded={openComments.has(post.id)}
+                      aria-label={t.commentsLabel || T.pt.commentsLabel} title={t.commentsLabel || T.pt.commentsLabel}>
+                      <CommentIcon />
                     </button>
                     <button type="button" className="feed-share" onClick={() => shareProject(feedProject)}
                       aria-label={t.feedShare || T.pt.feedShare} title={t.feedShare || T.pt.feedShare}>
@@ -1207,11 +1425,77 @@ export default function App({ editor = null }) {
                   {pick(post.caption) && (
                     <p className="feed-caption"><b>{pick(feedProject.title)}</b> {pick(post.caption)}</p>
                   )}
+                  {openComments.has(post.id) && (
+                    <section className="comments" aria-label={t.commentsLabel || T.pt.commentsLabel}>
+                      <h3>{t.commentsLabel || T.pt.commentsLabel} ({postComments.length})</h3>
+                      {postComments.length === 0 && <p className="comments-empty">{t.commentEmpty || T.pt.commentEmpty}</p>}
+                      <ul className="comments-list">
+                        {postComments.map((c) => (
+                          <li key={c.id}>
+                            <b>{c.name}</b>{c.workplace ? <span> · {c.workplace}</span> : null}
+                            <p>{c.comment}</p>
+                          </li>
+                        ))}
+                      </ul>
+                      <form className="comment-form" onSubmit={(e) => submitComment(e, post)}>
+                        <input value={form.name || ''} maxLength={60} autoComplete="name"
+                          placeholder={t.commentName || T.pt.commentName} aria-label={t.commentName || T.pt.commentName}
+                          onChange={(e) => setForm({ name: e.target.value })} />
+                        <input value={form.workplace || ''} maxLength={80} autoComplete="organization"
+                          placeholder={t.commentWork || T.pt.commentWork} aria-label={t.commentWork || T.pt.commentWork}
+                          onChange={(e) => setForm({ workplace: e.target.value })} />
+                        <textarea value={form.comment || ''} maxLength={500} rows={3}
+                          placeholder={t.commentPlaceholder || T.pt.commentPlaceholder} aria-label={t.commentPlaceholder || T.pt.commentPlaceholder}
+                          onChange={(e) => setForm({ comment: e.target.value })} />
+                        <input className="comment-honeypot" tabIndex={-1} autoComplete="off" aria-hidden="true"
+                          value={form.website || ''} onChange={(e) => setForm({ website: e.target.value })} />
+                        {commentMsg[post.id] && <p className="comment-msg" role="status">{commentMsg[post.id]}</p>}
+                        <button type="submit" className="btn">{t.commentSend || T.pt.commentSend}</button>
+                      </form>
+                    </section>
+                  )}
                 </article>
-              ))}
+                );
+              })}
+            </div>
+          )}
+          {storyIndex !== null && feedStories[storyIndex] && (
+            <div className="story-viewer" role="dialog" aria-modal="true" aria-label={t.storiesLabel || T.pt.storiesLabel}
+              onClick={() => setStoryIndex(null)}>
+              <div className="story-card" onClick={(e) => e.stopPropagation()}>
+                <div className="story-progress">
+                  {feedStories.map((story, i) => (
+                    <span key={story.id} className={i < storyIndex ? 'done' : i === storyIndex ? 'current' : ''} />
+                  ))}
+                </div>
+                <header className="story-head">
+                  <span className="feed-avatar small"><Photo src={feedProject.image} alt="" ready={contentReady} /></span>
+                  <b>{pick(feedProject.title)}</b>
+                  <button type="button" className="modal-close" aria-label="×" onClick={() => setStoryIndex(null)}>×</button>
+                </header>
+                {feedStories[storyIndex].type === 'video' ? (
+                  <video key={feedStories[storyIndex].id} src={feedStories[storyIndex].media} autoPlay controls playsInline
+                    onEnded={() => setStoryIndex((cur) => (cur === null || cur >= feedStories.length - 1 ? null : cur + 1))} />
+                ) : (
+                  <img key={feedStories[storyIndex].id} src={feedStories[storyIndex].media} alt={pick(feedStories[storyIndex].caption) || ''} draggable={false} />
+                )}
+                {pick(feedStories[storyIndex].caption) && <p className="story-caption">{pick(feedStories[storyIndex].caption)}</p>}
+                <div className="story-nav">
+                  <button type="button" disabled={storyIndex <= 0} onClick={() => setStoryIndex(storyIndex - 1)} aria-label="←">‹</button>
+                  <button type="button" disabled={storyIndex >= feedStories.length - 1} onClick={() => setStoryIndex(storyIndex + 1)} aria-label="→">›</button>
+                </div>
+              </div>
             </div>
           )}
         </div>
+      )}
+
+      {!editing && (
+        <a className="whatsapp-float" target="_blank" rel="noopener noreferrer"
+          href={`https://wa.me/${(t.heroPhone || '').replace(/\D/g, '').length >= 12 ? (t.heroPhone || '').replace(/\D/g, '') : '5577998674715'}`}
+          aria-label={t.whatsappLabel || T.pt.whatsappLabel} title={t.whatsappLabel || T.pt.whatsappLabel}>
+          <WhatsAppIcon />
+        </a>
       )}
 
       <footer className="footer">
