@@ -3,6 +3,9 @@ let auth, db, firebaseReady = false;
 const fbReady = import('./firebase.js').then((m) => { auth = m.auth; db = m.db; firebaseReady = m.firebaseReady; });
 import { DEFAULT_PROJECTS, T, APPS, ESTIMATE_SERVICES, COMBOS } from './i18n.js';
 import App, { writeContentCache } from './App.jsx';
+import { legalTextFields, legalDefaultsByLang } from './Legal.jsx';
+const LEGAL_DEFAULTS = legalDefaultsByLang();
+const DEFAULT_TEXTS = Object.fromEntries(['pt','en','es','fr','zh','sw'].map((l) => [l, { ...T[l], ...LEGAL_DEFAULTS[l] }]));
 import Cropper from './Cropper.jsx';
 
 // Tradução automática a partir do português (endpoint gratuito, sem chave).
@@ -47,7 +50,7 @@ export default function Admin() {
   const [projects, setProjects] = useState([]);
   const [form, setForm] = useState(emptyProject());
   const [editingId, setEditingId] = useState(null);
-  const [textsPt, setTextsPt] = useState(() => ({ ...T.pt }));
+  const [textsPt, setTextsPt] = useState(() => ({ ...DEFAULT_TEXTS.pt }));
   const [appsText, setAppsText] = useState(APPS.join(', '));
   const [services, setServices] = useState(() => ESTIMATE_SERVICES.map((sv) => ({ id: sv.id, price: sv.price, name: sv.name.pt, description: sv.description.pt })));
   const [combos, setCombos] = useState(() => COMBOS.map((cb) => ({ id: cb.id, price: cb.price, featured: !!cb.featured, name: cb.name.pt, items: [...cb.items.pt] })));
@@ -60,6 +63,7 @@ export default function Admin() {
   const [testimonials, setTestimonials] = useState([]);
   const [comments, setComments] = useState([]);
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const [textsModalOpen, setTextsModalOpen] = useState(false);
   const [feedModalId, setFeedModalId] = useState(null);
   const [heroImages, setHeroImages] = useState(['', '', '']); // URLs das 3 fotos do hero ('' = foto padrão)
   const [skills, setSkills] = useState(() => [1, 2, 3].map((n) => ({ id: `skill${n}`, title: T.pt[`skill${n}Title`], text: T.pt[`skill${n}Text`] })));
@@ -100,7 +104,9 @@ export default function Admin() {
       if (data.pt) setTextsPt((cur) => ({ ...cur, ...data.pt }));
       if (Array.isArray(data.heroImages)) setHeroImages([0, 1, 2].map((i) => (typeof data.heroImages[i] === 'string' ? data.heroImages[i] : '')));
       if (Array.isArray(data.skills) && data.skills.length) setSkills(data.skills.map((x) => ({ id: x.id, title: x.title?.pt || '', text: x.text?.pt || '' })));
+      else if (data.pt) setSkills([1, 2, 3].map((n) => ({ id: `skill${n}`, title: data.pt[`skill${n}Title`] || T.pt[`skill${n}Title`], text: data.pt[`skill${n}Text`] || T.pt[`skill${n}Text`] })));
       if (Array.isArray(data.experiences) && data.experiences.length) setExperiences(data.experiences.map((x) => ({ id: x.id, title: x.title?.pt || '', period: x.period?.pt || '', text: x.text?.pt || '' })));
+      else if (data.pt) setExperiences([1, 2].map((n) => ({ id: `exp${n}`, title: data.pt[`exp${n}Title`] || T.pt[`exp${n}Title`], period: data.pt[`exp${n}Period`] || T.pt[`exp${n}Period`], text: data.pt[`exp${n}Text`] || T.pt[`exp${n}Text`] })));
       if (data.siteImages) setSiteImages({ about: data.siteImages.about || '', education: data.siteImages.education || '' });
       if (Array.isArray(data.apps) && data.apps.length) setAppsText(data.apps.join(', '));
       if (data.projectFeeds && typeof data.projectFeeds === 'object') setProjectFeeds(data.projectFeeds);
@@ -364,7 +370,7 @@ export default function Admin() {
     ['estimateValueLabel', 'Estimativa — rótulo do valor (editor)'],
     ['feedView', 'Feed do projeto — botão ver feed'], ['feedBack', 'Feed do projeto — voltar pro site'],
     ['feedShare', 'Feed do projeto — compartilhar'], ['feedCopied', 'Feed do projeto — link copiado'],
-    ['feedLike', 'Feed do projeto — curtir'], ['feedPosts', 'Feed do projeto — publicações'],
+    ['feedLike', 'Feed do projeto — curtir'], ['feedHint', 'Projetos — letrinha clique para ver o feed'],
     ['feedEmpty', 'Feed do projeto — vazio'],
     ['feedTab', 'Feed — aba Feed'], ['videosTab', 'Feed — aba Vídeos'], ['storiesLabel', 'Feed — stories'],
     ['commentsLabel', 'Comentários — título'], ['commentName', 'Comentários — campo nome'],
@@ -373,6 +379,22 @@ export default function Admin() {
     ['commentThanks', 'Comentários — publicado'], ['commentError', 'Comentários — erro'], ['commentWait', 'Comentários — esperar'],
     ['testimonialsSub', 'Depoimentos — chapéu'], ['testimonialsTitle', 'Depoimentos — título'],
     ['notFoundTitle', '404 — título'], ['notFoundText', '404 — texto'], ['notFoundBack', '404 — botão'],
+    ['siteTitle', 'Aba do navegador / compartilhamento — título'], ['siteDescription', 'Compartilhamento — descrição'],
+    ['languageLabel', 'Botão de idioma — rótulo'], ['themeToLight', 'Botão de tema — ativar modo claro'], ['themeToDark', 'Botão de tema — ativar modo escuro'],
+    ['projectSearchPlaceholder', 'Projetos — texto da busca'], ['projectSearchLabel', 'Projetos — rótulo da busca'],
+    ['projectsHint', 'Projetos — arraste para o lado'], ['projectPrev', 'Projetos — seta anterior'], ['projectNext', 'Projetos — seta próximo'],
+    ['projectsNoResults', 'Projetos — busca sem resultado'],
+    ['aboutPhotoAlt', 'Sobre — descrição da foto (acessibilidade)'], ['educationPhotoAlt', 'Formação — descrição da foto (acessibilidade)'],
+    ['combosPrev', 'Combos — seta anterior'], ['combosNext', 'Combos — seta próximo'], ['combosGoTo', 'Combos — ir para o combo'],
+    ['estimateNamePlaceholder', 'Estimativa — exemplo no campo nome'], ['estimateNotesPlaceholder', 'Estimativa — exemplo no campo observações'],
+    ['feedForYou', 'Feed — título For You'], ['feedTabsLabel', 'Feed — rótulo das abas'],
+    ['storyPrev', 'Stories — anterior'], ['storyNext', 'Stories — próximo'], ['closeLabel', 'Botões de fechar — rótulo'],
+    ['videoPlay', 'Vídeo — reproduzir'], ['videoPause', 'Vídeo — pausar'], ['videoMute', 'Vídeo — silenciar'], ['videoUnmute', 'Vídeo — ativar som'],
+    ['videoFullscreen', 'Vídeo — tela cheia'], ['videoCloseFullscreen', 'Vídeo — fechar tela cheia'], ['videoTime', 'Vídeo — tempo'],
+    ['waGreeting', 'Mensagem WhatsApp estimativa — saudação ({name})'], ['waIntro', 'Mensagem WhatsApp estimativa — introdução'],
+    ['waNotes', 'Mensagem WhatsApp estimativa — observações'], ['waPhone', 'Mensagem WhatsApp estimativa — meu WhatsApp'],
+    ['combosWa', 'Mensagem WhatsApp combo ({name} e {price})'],
+    ...legalTextFields(),
   ];
 
   const saveTexts = async (e) => {
@@ -383,7 +405,7 @@ export default function Admin() {
       let allOk = true;
       for (const [key] of TEXT_FIELDS) {
         const value = (textsPt[key] || '').trim();
-        if (!value || value === T.pt[key]) { for (const l of ['pt', 'en', 'es', 'fr', 'zh', 'sw']) byLang[l][key] = T[l][key]; continue; }
+        if (!value || value === DEFAULT_TEXTS.pt[key]) { for (const l of ['pt', 'en', 'es', 'fr', 'zh', 'sw']) byLang[l][key] = DEFAULT_TEXTS[l][key] ?? value; continue; }
         const r = await translateAll(value);
         if (!r.allOk) allOk = false;
         for (const l of ['pt', 'en', 'es', 'fr', 'zh', 'sw']) byLang[l][key] = r.out[l];
@@ -641,6 +663,33 @@ export default function Admin() {
     </form>
   );
 
+  const textsModal = textsModalOpen && (
+    <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="Todos os textos do site"
+      onClick={(e) => { if (e.target === e.currentTarget) setTextsModalOpen(false); }}>
+      <div className="modal-card feed-edit-card all-texts-card">
+        <div className="modal-head">
+          <h2>Todos os textos</h2>
+          <button type="button" className="modal-close" aria-label="Fechar" onClick={() => setTextsModalOpen(false)}>×</button>
+        </div>
+        <p className="admin-hint">Todos os textos do site — home, busca de projetos, combos, estimativa, feed For You, stories, comentários, depoimentos, 404, rodapé, privacidade e termos. Edite só em português: ao salvar, traduz automaticamente pra inglês, espanhol, francês, mandarim e suaíli.</p>
+        <div className="admin-form">
+          {TEXT_FIELDS.map(([key, label]) => (
+            <label key={key}>{label}
+              <textarea value={textsPt[key] || ''} maxLength={4000}
+                rows={(textsPt[key] || '').length > 140 ? 4 : 1}
+                onChange={(e) => { setTextsPt((cur) => ({ ...cur, [key]: e.target.value })); markDirty(); }} />
+            </label>
+          ))}
+          <div className="admin-actions">
+            <button type="button" className="btn" onClick={() => { setTextsModalOpen(false); saveAll(); }} disabled={busy}>
+              {busy ? 'Salvando e traduzindo…' : 'Salvar e traduzir tudo'}
+            </button>
+            <button type="button" className="btn ghost" onClick={() => setTextsModalOpen(false)}>Fechar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
   const feedProject = feedModalId ? projects.find((pr) => pr.id === feedModalId) : null;
   const feedPostsEdit = feedModalId && Array.isArray(projectFeeds[feedModalId]) ? projectFeeds[feedModalId] : [];
   const setFeedPosts = (posts) => { const pid = feedModalId; setProjectFeeds((cur) => ({ ...cur, [pid]: typeof posts === 'function' ? posts(Array.isArray(cur[pid]) ? cur[pid] : []) : posts })); markDirty(); };
@@ -860,6 +909,7 @@ export default function Admin() {
             {busy ? 'Salvando e traduzindo…' : dirty ? 'Salvar alterações ●' : 'Salvar alterações'}
           </button>
           <button type="button" className="editor-tool-btn" onClick={editorHandlers.onNewProject}>+ Novo projeto</button>
+          <button type="button" className="editor-tool-btn" onClick={() => setTextsModalOpen(true)}>Todos os textos</button>
           <button type="button" className="editor-tool-btn" onClick={() => setCommentsOpen(true)}>Comentários ({comments.length})</button>
           <button type="button" className="editor-tool-btn" onClick={() => setView('classic')}>Admin clássico</button>
           <a className="editor-tool-btn" href="/">Ver site</a>
@@ -872,6 +922,7 @@ export default function Admin() {
           </div>
         )}
         <App editor={editorHandlers} />
+        {textsModal}
         {feedModal}
         {commentsModal}
         {cropper}
@@ -999,7 +1050,7 @@ export default function Admin() {
           <p className="admin-hint">Edite cada área do site só em português — a tradução pra inglês, espanhol, francês, mandarim e suaíli é automática ao salvar.</p>
           {TEXT_FIELDS.map(([key, label]) => (
             <label key={key}>{label}
-              <textarea value={textsPt[key] || ''} maxLength={2000} onChange={(e) => setTextsPt({ ...textsPt, [key]: e.target.value })} rows={key.endsWith('Text') || key === 'heroSub' ? 3 : 1} />
+              <textarea value={textsPt[key] || ''} maxLength={4000} onChange={(e) => { setTextsPt({ ...textsPt, [key]: e.target.value }); markDirty(); }} rows={(textsPt[key] || '').length > 140 ? 4 : 1} />
             </label>
           ))}
           <h3>Fotos das seções — URL, vazio = foto padrão</h3>
@@ -1039,6 +1090,7 @@ export default function Admin() {
           <button className="btn" disabled={busy}>{busy ? 'Salvando e traduzindo…' : 'Salvar textos e valores'}</button>
         </form>
       </section>
+      {textsModal}
       {feedModal}
       {commentsModal}
       {cropper}

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { LANGS } from './i18n.js';
+import { LANGS, T } from './i18n.js';
+import { readContentCache, writeContentCache } from './App.jsx';
 
 const CONTACT = '+55 77 99867-4715 · @luis.artsz';
 
@@ -119,6 +120,40 @@ const DOCS = {
   },
 };
 
+// Textos legais editáveis no /admin: cada título/seção vira um campo em
+// português; ao salvar, o admin traduz automaticamente pros outros idiomas.
+const LEGAL_PREFIX = { privacidade: 'legalPrivacy', termos: 'legalTerms' };
+const LEGAL_NAME = { privacidade: 'Privacidade', termos: 'Termos' };
+export function legalTextFields() {
+  const fields = [];
+  for (const doc of ['privacidade', 'termos']) {
+    const pre = LEGAL_PREFIX[doc]; const name = LEGAL_NAME[doc];
+    fields.push([`${pre}Title`, `${name} — título`], [`${pre}Back`, `${name} — voltar`], [`${pre}Updated`, `${name} — última atualização`]);
+    DOCS[doc].pt.sections.forEach((_, i) => {
+      fields.push([`${pre}S${i + 1}Title`, `${name} — seção ${i + 1} título`]);
+      fields.push([`${pre}S${i + 1}Body`, `${name} — seção ${i + 1} texto`]);
+    });
+  }
+  return fields;
+}
+export function legalDefaultsByLang() {
+  const out = {};
+  for (const lang of Object.keys(DOCS.privacidade)) {
+    out[lang] = {};
+    for (const doc of ['privacidade', 'termos']) {
+      const pre = LEGAL_PREFIX[doc]; const d = DOCS[doc][lang] || DOCS[doc].pt;
+      out[lang][`${pre}Title`] = d.title;
+      out[lang][`${pre}Back`] = d.back;
+      out[lang][`${pre}Updated`] = d.updated;
+      DOCS[doc].pt.sections.forEach((_, i) => {
+        out[lang][`${pre}S${i + 1}Title`] = d.sections[i]?.[0] || '';
+        out[lang][`${pre}S${i + 1}Body`] = d.sections[i]?.[1] || '';
+      });
+    }
+  }
+  return out;
+}
+
 export default function Legal({ doc }) {
   const [lang, setLang] = useState(() => {
     const saved = localStorage.getItem('luis-portfolio-lang');
@@ -128,7 +163,37 @@ export default function Legal({ doc }) {
     localStorage.setItem('luis-portfolio-lang', lang);
     document.documentElement.lang = lang === 'pt' ? 'pt-BR' : lang;
   }, [lang]);
-  const d = DOCS[doc][lang] || DOCS[doc].pt;
+  // Textos salvos no admin (cache + Firestore) por cima do padrão embutido.
+  const [saved, setSaved] = useState(() => readContentCache()?.texts || null);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [{ db, firebaseReady }, { doc: fsDoc, getDoc }] = await Promise.all([
+          import('./firebase.js'), import('firebase/firestore'),
+        ]);
+        if (!firebaseReady || !db || cancelled) return;
+        const snap = await getDoc(fsDoc(db, 'settings', 'texts'));
+        if (!cancelled && snap.exists()) { setSaved(snap.data()); writeContentCache({ texts: snap.data() }); }
+      } catch { /* mantém o padrão/cache */ }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+  const base = DOCS[doc][lang] || DOCS[doc].pt;
+  const pre = LEGAL_PREFIX[doc];
+  const mine = saved?.[lang] || {};
+  const get = (key, fallback) => (typeof mine[key] === 'string' && mine[key].trim() ? mine[key] : fallback);
+  const contact = get('contactLine', (T[lang] || T.pt).contactLine);
+  const sections = DOCS[doc].pt.sections.map((_, i) => [
+    get(`${pre}S${i + 1}Title`, base.sections[i]?.[0] || ''),
+    get(`${pre}S${i + 1}Body`, base.sections[i]?.[1] || '').split(CONTACT).join(contact),
+  ]).filter(([h, body]) => h.trim() || body.trim());
+  const d = {
+    title: get(`${pre}Title`, base.title),
+    back: get(`${pre}Back`, base.back),
+    updated: get(`${pre}Updated`, base.updated),
+    sections,
+  };
   return (
     <main className="legal">
       <div className="legal-top">
@@ -147,7 +212,7 @@ export default function Legal({ doc }) {
           <p>{body}</p>
         </section>
       ))}
-      <footer className="legal-footer">© {new Date().getFullYear()} Luís Augusto.</footer>
+      <footer className="legal-footer">© {new Date().getFullYear()} {get('footerRights', (T[lang] || T.pt).footerRights)}</footer>
     </main>
   );
 }

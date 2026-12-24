@@ -1045,3 +1045,9 @@ html[data-theme="dark"] .comment-form input,html[data-theme="dark"] .comment-for
 
 /* VLibras sempre claro, mesmo no tema escuro */
 [vw], [vw-plugin-wrapper], [vw-access-button]{color-scheme:light!important;filter:none!important}
+
+/* busca de projetos sem resultado + modal Todos os textos */
+.projects-no-results{text-align:center;font-weight:700;color:var(--blue);margin:10px auto 26px;max-width:640px;padding:0 16px}
+.all-texts-card{max-width:760px}
+.all-texts-card .admin-form label{display:block;margin-bottom:12px}
+.all-texts-card textarea{width:100%;box-sizing:border-box}

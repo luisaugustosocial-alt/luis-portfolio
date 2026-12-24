@@ -136,7 +136,7 @@ function CommentIcon() {
 }
 export function NotFound() {
   const lang = localStorage.getItem('luis-portfolio-lang') || 'pt';
-  const t = T[lang] || T.pt;
+  const t = { ...(T[lang] || T.pt), ...(readContentCache()?.texts?.[lang] || {}) };
   return (
     <div className="page notfound-page">
       <main className="notfound-card">
@@ -355,11 +355,11 @@ export default function App({ editor = null }) {
       themeAnimating.current = false;
     });
   };
-  const themeBtn = (
+  const themeBtn = () => (
     <button type="button" className="theme-btn" onClick={toggleTheme}
       aria-pressed={theme === 'dark'}
-      aria-label={theme === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro'}
-      title={theme === 'dark' ? 'Modo claro' : 'Modo escuro'}>
+      aria-label={theme === 'dark' ? t.themeToLight : t.themeToDark}
+      title={theme === 'dark' ? t.themeToLight : t.themeToDark}>
       <span key={theme} className="theme-icon"><ThemeIcon dark={theme === 'dark'} /></span>
     </button>
   );
@@ -397,6 +397,12 @@ export default function App({ editor = null }) {
   // Acento do título em PT mesmo se o texto salvo no admin estiver sem acento.
   if (effLang === 'pt' && typeof t.heroTitle === 'string' && t.heroTitle.trim().toUpperCase() === 'PORTFOLIO') t.heroTitle = 'PORTFÓLIO';
   const onText = (key) => (editing ? (v) => editor.onText(key, v) : undefined);
+  useEffect(() => {
+    if (t.siteTitle) document.title = t.siteTitle;
+    document.querySelector('meta[name="description"]')?.setAttribute('content', t.siteDescription || '');
+    document.querySelector('meta[property="og:title"]')?.setAttribute('content', t.siteTitle || '');
+    document.querySelector('meta[property="og:description"]')?.setAttribute('content', t.siteDescription || '');
+  }, [t.siteTitle, t.siteDescription]);
   const Title = ({ k, className = '' }) => (editing
     ? <Editable value={t[k]} onCommit={onText(k)} className={`chunky ${className}`} />
     : <Chunky text={t[k]} className={className} />);
@@ -593,9 +599,10 @@ export default function App({ editor = null }) {
     requestAnimationFrame(step);
     setTimeout(() => el.classList.remove('gliding'), 900);
   };
-  const defaultSkills = [1, 2, 3].map((n) => ({ id: `skill${n}`, title: { pt: T.pt[`skill${n}Title`], en: T.en[`skill${n}Title`], es: T.es[`skill${n}Title`], fr: T.fr[`skill${n}Title`], zh: T.zh[`skill${n}Title`], sw: T.sw[`skill${n}Title`] }, text: { pt: T.pt[`skill${n}Text`], en: T.en[`skill${n}Text`], es: T.es[`skill${n}Text`], fr: T.fr[`skill${n}Text`], zh: T.zh[`skill${n}Text`], sw: T.sw[`skill${n}Text`] } }));
+  const fieldAll = (key) => Object.fromEntries(ALL_LANGS.map((l) => [l, (editing ? T[l][key] : texts[l]?.[key]) || T[l][key] || '']));
+  const defaultSkills = [1, 2, 3].map((n) => ({ id: `skill${n}`, title: fieldAll(`skill${n}Title`), text: fieldAll(`skill${n}Text`) }));
   const skillsList = editing ? editor.skills : (Array.isArray(texts.skills) && texts.skills.length ? texts.skills : defaultSkills);
-  const defaultExps = [1, 2].map((n) => ({ id: `exp${n}`, title: { pt: T.pt[`exp${n}Title`], en: T.en[`exp${n}Title`], es: T.es[`exp${n}Title`], fr: T.fr[`exp${n}Title`], zh: T.zh[`exp${n}Title`], sw: T.sw[`exp${n}Title`] }, period: { pt: T.pt[`exp${n}Period`], en: T.en[`exp${n}Period`], es: T.es[`exp${n}Period`], fr: T.fr[`exp${n}Period`], zh: T.zh[`exp${n}Period`], sw: T.sw[`exp${n}Period`] }, text: { pt: T.pt[`exp${n}Text`], en: T.en[`exp${n}Text`], es: T.es[`exp${n}Text`], fr: T.fr[`exp${n}Text`], zh: T.zh[`exp${n}Text`], sw: T.sw[`exp${n}Text`] } }));
+  const defaultExps = [1, 2].map((n) => ({ id: `exp${n}`, title: fieldAll(`exp${n}Title`), period: fieldAll(`exp${n}Period`), text: fieldAll(`exp${n}Text`) }));
   const expsList = editing ? editor.experiences : (Array.isArray(texts.experiences) && texts.experiences.length ? texts.experiences : defaultExps);
   // Arrastar caixinha de habilidade: só os seis pontinhos, sem texto.
   // Implementação robusta (a anterior bugava no toque): listeners na JANELA
@@ -862,6 +869,14 @@ export default function App({ editor = null }) {
     window.open(`https://wa.me/${waDigits.length >= 12 ? waDigits : '5577998674715'}?text=${encodeURIComponent(msg.slice(0, 4000))}`, '_blank', 'noopener,noreferrer');
   };
 
+  const filteredProjects = shownProjects.filter((p) => {
+    const q = normalizeText(projectSearch.trim()); if (!q) return true;
+    const hay = normalizeText([p.title, p.category, p.description]
+      .flatMap((f) => (typeof f === 'string' ? [f] : Object.values(f || {}))).join(' '));
+    return q.split(/\s+/).every((w) => hay.includes(w));
+  });
+  const videoLabels = { play: t.videoPlay, pause: t.videoPause, mute: t.videoMute, unmute: t.videoUnmute, fullscreen: t.videoFullscreen, closeFullscreen: t.videoCloseFullscreen, time: t.videoTime, like: t.feedLike, share: t.feedShare };
+
   return (
     <div className={`page ${editing ? 'editing' : ''}`} onClickCapture={editing ? (e) => { if (e.target.closest('a')) e.preventDefault(); } : undefined}>
       <header className="topbar">
@@ -873,14 +888,14 @@ export default function App({ editor = null }) {
           <a href="#experiencia"><Editable value={t.navExperience} onCommit={onText('navExperience')} /></a>
           <a href="#contato"><Editable value={t.navContact} onCommit={onText('navContact')} /></a>
         </nav>
-        {themeBtn}
+        {themeBtn()}
         {editing ? <span className="edit-lang-badge">Editando em português · tradução automática ao salvar</span> : (
         <div className="lang">
-          <button type="button" className="lang-btn" onClick={() => setLangOpen((v) => !v)} aria-haspopup="listbox" aria-expanded={langOpen}>
+          <button type="button" className="lang-btn" onClick={() => setLangOpen((v) => !v)} aria-haspopup="listbox" aria-expanded={langOpen} aria-label={t.languageLabel} title={t.languageLabel}>
             🌐 {LANGS.find((l) => l.code === lang)?.label} ▾
           </button>
           {langOpen && (
-            <ul className="lang-menu" role="listbox">
+            <ul className="lang-menu" role="listbox" aria-label={t.languageLabel}>
               {LANGS.map((l) => (
                 <li key={l.code}>
                   <button type="button" className={l.code === lang ? 'active' : ''} onClick={() => { setLang(l.code); setLangOpen(false); }}>
@@ -956,24 +971,21 @@ export default function App({ editor = null }) {
               {!realProjects && <span className="edit-hint">Estes são os projetos padrão — importe para poder editá-los aqui.</span>}
             </div>
           )}
-          {!editing && (
-            <div className="project-search">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg>
-              <input type="search" value={projectSearch} onChange={(e) => setProjectSearch(e.target.value)}
-                placeholder="Pesquisar por nicho: política, redes sociais, marketing…" aria-label="Pesquisar projetos" />
-            </div>
-          )}
-          <p className="projects-hint">← Arraste para o lado →</p>
-          <div className="projects-arrows">
-            <button type="button" aria-label="Projeto anterior" onClick={(e) => e.currentTarget.closest('#projetos').querySelector('.projects')?.scrollBy({ left: -560, behavior: 'smooth' })}>‹</button>
-            <button type="button" aria-label="Próximo projeto" onClick={(e) => e.currentTarget.closest('#projetos').querySelector('.projects')?.scrollBy({ left: 560, behavior: 'smooth' })}>›</button>
+          <div className="project-search">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg>
+            <input type="search" value={projectSearch} onChange={(e) => setProjectSearch(e.target.value)}
+              placeholder={t.projectSearchPlaceholder} aria-label={t.projectSearchLabel} />
           </div>
+          <p className="projects-hint">← <Editable value={t.projectsHint} onCommit={onText('projectsHint')} /> →</p>
+          <div className="projects-arrows">
+            <button type="button" aria-label={t.projectPrev} title={t.projectPrev} onClick={(e) => e.currentTarget.closest('#projetos').querySelector('.projects')?.scrollBy({ left: -560, behavior: 'smooth' })}>‹</button>
+            <button type="button" aria-label={t.projectNext} title={t.projectNext} onClick={(e) => e.currentTarget.closest('#projetos').querySelector('.projects')?.scrollBy({ left: 560, behavior: 'smooth' })}>›</button>
+          </div>
+          {filteredProjects.length === 0 && (
+            <p className="projects-no-results"><Editable value={t.projectsNoResults} onCommit={onText('projectsNoResults')} /></p>
+          )}
           <div className="projects">
-            {shownProjects.filter((p) => {
-              const q = projectSearch.trim().toLowerCase(); if (!q) return true;
-              const hay = [pick(p.title), pick(p.category), pick(p.description)].join(' ').toLowerCase();
-              return q.split(/\s+/).every((w) => hay.includes(w));
-            }).map((p, i) => (
+            {filteredProjects.map((p, i) => (
               <article key={p.id} className={`project reveal ${i % 2 ? 'flip' : ''}`}>
                 <div className="project-photo-wrap">
                 <figure className={`polaroid big ${editing ? '' : 'project-open'}`}
@@ -984,7 +996,9 @@ export default function App({ editor = null }) {
                   <Photo src={p.image} alt={pick(p.title)} ready={contentReady} loading="lazy" />
                   <figcaption><Editable value={t.projectLabel} onCommit={onText('projectLabel')} /> {String(i + 1).padStart(2, '0')}</figcaption>
                 </figure>
-                {!editing && <button type="button" className="project-feed-hint" onClick={() => openFeed(p)}>{t.feedHint || T.pt.feedHint}</button>}
+                {editing
+                  ? <span className="project-feed-hint"><Editable value={t.feedHint} onCommit={onText('feedHint')} /></span>
+                  : <button type="button" className="project-feed-hint" onClick={() => openFeed(p)}>{t.feedHint || T.pt.feedHint}</button>}
                 </div>
                 <div className="project-info">
                   <Editable as="span" className="chip" value={pick(p.category)} onCommit={editing && realProjects ? (v) => editor.onProjectField(p.id, 'category', v) : undefined} />
@@ -1036,7 +1050,7 @@ export default function App({ editor = null }) {
         <section id="sobre" className="section split">
           <figure className={`polaroid reveal ${editing ? 'editable-photo' : ''}`} title={editing ? 'Clique duas vezes para trocar esta foto' : undefined}
             onDoubleClick={editing ? () => editor.onSiteImageEdit('about') : undefined} onClick={editing ? () => onHeroPhotoTap('about') : undefined}>
-            <Photo src={aboutImg} alt="Mesa de trabalho de Luís" ready={contentReady} loading="lazy" />
+            <Photo src={aboutImg} alt={t.aboutPhotoAlt} ready={contentReady} loading="lazy" />
             {editing && <span className="photo-edit-badge">2× clique p/ trocar</span>}
             <figcaption><Editable value={t.aboutPhotoCaption} onCommit={onText('aboutPhotoCaption')} /></figcaption></figure>
           <div>
@@ -1053,7 +1067,7 @@ export default function App({ editor = null }) {
           </div>
           <figure className={`polaroid reveal ${editing ? 'editable-photo' : ''}`} title={editing ? 'Clique duas vezes para trocar esta foto' : undefined}
             onDoubleClick={editing ? () => editor.onSiteImageEdit('education') : undefined} onClick={editing ? () => onHeroPhotoTap('education') : undefined}>
-            <Photo src={educationImg} alt="UFOB" ready={contentReady} loading="lazy" />
+            <Photo src={educationImg} alt={t.educationPhotoAlt} ready={contentReady} loading="lazy" />
             {editing && <span className="photo-edit-badge">2× clique p/ trocar</span>}
             <figcaption><Editable value={t.educationPhotoCaption} onCommit={onText('educationPhotoCaption')} /></figcaption></figure>
         </section>
@@ -1169,13 +1183,13 @@ export default function App({ editor = null }) {
             </div>
           </div>
           <div className="combos-nav reveal">
-            <button type="button" className="combos-arrow" aria-label="←" disabled={comboIndex <= 0} onClick={() => scrollToCombo(comboIndex - 1)}>‹</button>
+            <button type="button" className="combos-arrow" aria-label={t.combosPrev} title={t.combosPrev} disabled={comboIndex <= 0} onClick={() => scrollToCombo(comboIndex - 1)}>‹</button>
             <span className="combos-dots">
               {combos.map((cb, i) => (
-                <button key={cb.id} type="button" aria-label={`${i + 1}`} className={i === comboIndex ? 'active' : ''} onClick={() => scrollToCombo(i)} />
+                <button key={cb.id} type="button" aria-label={`${t.combosGoTo} ${i + 1}`} className={i === comboIndex ? 'active' : ''} onClick={() => scrollToCombo(i)} />
               ))}
             </span>
-            <button type="button" className="combos-arrow" aria-label="→" disabled={comboIndex >= combos.length - 1} onClick={() => scrollToCombo(comboIndex + 1)}>›</button>
+            <button type="button" className="combos-arrow" aria-label={t.combosNext} title={t.combosNext} disabled={comboIndex >= combos.length - 1} onClick={() => scrollToCombo(comboIndex + 1)}>›</button>
           </div>
           {editing && (
             <div className="edit-add-row left">
@@ -1220,9 +1234,9 @@ export default function App({ editor = null }) {
               {editing && <button type="button" className="edit-add-btn big" onClick={editor.onAddService}>+ Adicionar serviço</button>}
             </div>
             <div className="estimate-fields">
-              <label><Editable value={t.estimateName} onCommit={onText('estimateName')} /><input value={estName} maxLength={80} onChange={(e) => setEstName(e.target.value)} autoComplete="name" /></label>
+              <label><Editable value={t.estimateName} onCommit={onText('estimateName')} /><input value={estName} maxLength={80} onChange={(e) => setEstName(e.target.value)} autoComplete="name" placeholder={t.estimateNamePlaceholder} aria-label={t.estimateName} /></label>
               <label><Editable value={t.estimatePhone} onCommit={onText('estimatePhone')} /><input value={estPhone} maxLength={20} onChange={(e) => setEstPhone(e.target.value)} inputMode="tel" autoComplete="tel" placeholder={t.estimatePhonePlaceholder} /></label>
-              <label className="estimate-wide"><Editable value={t.estimateNotes} onCommit={onText('estimateNotes')} /><textarea value={estNotes} maxLength={1000} onChange={(e) => setEstNotes(e.target.value)} rows="3" /></label>
+              <label className="estimate-wide"><Editable value={t.estimateNotes} onCommit={onText('estimateNotes')} /><textarea value={estNotes} maxLength={1000} onChange={(e) => setEstNotes(e.target.value)} rows="3" placeholder={t.estimateNotesPlaceholder} aria-label={t.estimateNotes} /></label>
             </div>
             {editing && (
               <p className="edit-hint">Textos do formulário (clique para editar):{' '}
@@ -1232,6 +1246,8 @@ export default function App({ editor = null }) {
                 <Editable value={t.estimateSearchCurrency} onCommit={onText('estimateSearchCurrency')} /> ·{' '}
                 <Editable value={t.estimateNoCurrency} onCommit={onText('estimateNoCurrency')} /> ·{' '}
                 <Editable value={t.estimatePhonePlaceholder} onCommit={onText('estimatePhonePlaceholder')} /> ·{' '}
+                <Editable value={t.estimateNamePlaceholder} onCommit={onText('estimateNamePlaceholder')} /> ·{' '}
+                <Editable value={t.estimateNotesPlaceholder} onCommit={onText('estimateNotesPlaceholder')} /> ·{' '}
                 <Editable value={t.estimateError} onCommit={onText('estimateError')} />
               </p>
             )}
@@ -1251,7 +1267,7 @@ export default function App({ editor = null }) {
               <div className="modal-card currency-card" onClick={(e) => e.stopPropagation()}>
                 <div className="modal-head">
                   <h2>{t.estimateConvertTitle}</h2>
-                  <button type="button" className="modal-close" aria-label="×" onClick={() => setFxOpen(false)}>×</button>
+                  <button type="button" className="modal-close" aria-label={t.closeLabel} title={t.closeLabel} onClick={() => setFxOpen(false)}>×</button>
                 </div>
                 <input className="currency-search" type="search" value={fxQuery} maxLength={40} autoFocus
                   placeholder={t.estimateSearchCurrency} aria-label={t.estimateSearchCurrency}
@@ -1293,7 +1309,7 @@ export default function App({ editor = null }) {
             <div className="feed-topbar-row">
               <button type="button" className="feed-back" onClick={closeFeed}>← {t.feedBack || T.pt.feedBack}</button>
               <span className="feed-brand">{t.brandTop} {t.brandBottom}</span>
-              {themeBtn}
+              {themeBtn()}
               {feedProject && (
                 <button type="button" className="feed-share-top" onClick={() => shareProject(feedProject)}
                   aria-label={t.feedShare || T.pt.feedShare} title={t.feedShare || T.pt.feedShare}>
@@ -1302,9 +1318,9 @@ export default function App({ editor = null }) {
               )}
             </div>
             <div className="feed-tabs">
-              <span className="feed-foryou" aria-current="page">For You</span>
+              <span className="feed-foryou" aria-current="page">{t.feedForYou || T.pt.feedForYou}</span>
             </div>
-            <div className="feed-mode-tabs" role="tablist" aria-label="Feed">
+            <div className="feed-mode-tabs" role="tablist" aria-label={t.feedTabsLabel || T.pt.feedTabsLabel}>
               <button type="button" role="tab" aria-selected={feedTab === 'feed'}
                 className={feedTab === 'feed' ? 'active' : ''} onClick={() => setFeedTab('feed')}>
                 {t.feedTab || T.pt.feedTab}
@@ -1351,7 +1367,7 @@ export default function App({ editor = null }) {
                   </header>
                   <div className="feed-post-img" onDoubleClick={post.type === 'video' ? undefined : () => toggleLike(post.id)}>
                     {post.type === 'video' ? (
-                      <VideoPlayer src={post.media} poster={post.image || undefined} playlist={feedPosts.filter((x) => x.type === 'video').map((x) => x.media)} playlistIndex={feedPosts.filter((x) => x.type === 'video').findIndex((x) => x.id === post.id)} />
+                      <VideoPlayer labels={videoLabels} src={post.media} poster={post.image || undefined} playlist={feedPosts.filter((x) => x.type === 'video').map((x) => x.media)} playlistIndex={feedPosts.filter((x) => x.type === 'video').findIndex((x) => x.id === post.id)} />
                     ) : (
                       <img src={post.media} alt={pick(post.caption) || ''} loading="lazy" draggable={false} />
                     )}
@@ -1424,18 +1440,18 @@ export default function App({ editor = null }) {
                 <header className="story-head">
                   <span className="feed-avatar small"><Photo src={feedProject.image} alt="" ready={contentReady} /></span>
                   <b>{pick(feedProject.title)}</b>
-                  <button type="button" className="modal-close" aria-label="×" onClick={() => setStoryIndex(null)}>×</button>
+                  <button type="button" className="modal-close" aria-label={t.closeLabel} title={t.closeLabel} onClick={() => setStoryIndex(null)}>×</button>
                 </header>
                 {feedStories[storyIndex].type === 'video' ? (
-                  <VideoPlayer key={feedStories[storyIndex].id} src={feedStories[storyIndex].media} autoPlay
+                  <VideoPlayer labels={videoLabels} key={feedStories[storyIndex].id} src={feedStories[storyIndex].media} autoPlay
                     onEnded={() => setStoryIndex((cur) => (cur === null || cur >= feedStories.length - 1 ? null : cur + 1))} />
                 ) : (
                   <img key={feedStories[storyIndex].id} src={feedStories[storyIndex].media} alt={pick(feedStories[storyIndex].caption) || ''} draggable={false} />
                 )}
                 {pick(feedStories[storyIndex].caption) && <p className="story-caption">{pick(feedStories[storyIndex].caption)}</p>}
-                <button type="button" className="story-tap left" aria-label="Story anterior"
+                <button type="button" className="story-tap left" aria-label={t.storyPrev || T.pt.storyPrev}
                   onClick={() => setStoryIndex((cur) => (cur === null || cur <= 0 ? cur : cur - 1))} />
-                <button type="button" className="story-tap right" aria-label="Próximo story"
+                <button type="button" className="story-tap right" aria-label={t.storyNext || T.pt.storyNext}
                   onClick={() => setStoryIndex((cur) => (cur === null || cur >= feedStories.length - 1 ? null : cur + 1))} />
               </div>
             </div>
