@@ -1312,7 +1312,7 @@ export default function App({ editor = null }) {
                       aria-label={`${t.storiesLabel || T.pt.storiesLabel} ${i + 1}`}>
                       <span className="story-ring">
                         {story.type === 'video'
-                          ? <video src={story.media} muted playsInline preload="metadata" />
+                          ? <video src={story.media} muted playsInline preload="auto" />
                           : <img src={story.media} alt="" loading="lazy" draggable={false} />}
                       </span>
                       <small>{pick(feedProject.title)}</small>
@@ -1333,7 +1333,7 @@ export default function App({ editor = null }) {
                   </header>
                   <div className="feed-post-img" onDoubleClick={() => toggleLike(post.id)}>
                     {post.type === 'video' ? (
-                      <video src={post.media} poster={post.image || undefined} controls playsInline preload="metadata" />
+                      <video src={post.media} poster={post.image || undefined} controls playsInline preload="auto" />
                     ) : (
                       <img src={post.media} alt={pick(post.caption) || ''} loading="lazy" draggable={false} />
                     )}
