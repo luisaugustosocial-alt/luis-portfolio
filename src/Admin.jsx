@@ -193,12 +193,12 @@ export default function Admin() {
   };
 
   // Abre o cortador na proporção do lugar da foto; só sobe depois de confirmar.
-  const startCrop = (file, aspect, title, onDone) => {
+  const startCrop = (file, aspect, title, onDone, outputSize) => {
     if (!file) return;
-    setCrop({ file, aspect, title, onDone });
+    setCrop({ file, aspect, title, onDone, outputSize });
   };
   const cropper = crop && (
-    <Cropper file={crop.file} aspect={crop.aspect} title={crop.title}
+    <Cropper file={crop.file} aspect={crop.aspect} title={crop.title} outputSize={crop.outputSize}
       onCancel={() => setCrop(null)}
       onConfirm={(cropped) => { const done = crop.onDone; setCrop(null); done(cropped); }} />
   );
@@ -537,7 +537,7 @@ export default function Admin() {
           <h2>Feed — {feedProject.title?.pt || 'projeto'}</h2>
           <button type="button" className="modal-close" aria-label="Fechar" onClick={() => setFeedModalId(null)}>×</button>
         </div>
-        <p className="admin-hint">Adicione as fotos e legendas que aparecem no feed deste projeto, estilo Instagram. Escreva a legenda só em português — a tradução é automática ao salvar. Depois de mexer aqui, toque em salvar para publicar.</p>
+        <p className="admin-hint">Adicione as fotos e legendas que aparecem no feed deste projeto, estilo Instagram, no formato novo 1080×1430. Escreva a legenda só em português — a tradução é automática ao salvar. Depois de mexer aqui, toque em salvar para publicar.</p>
         {feedPostsEdit.length === 0 && <p className="admin-hint">Nenhuma publicação ainda — no site, o feed mostra a foto de capa do projeto até você adicionar a primeira.</p>}
         {feedPostsEdit.map((post, i) => (
           <fieldset key={post.id} className="feed-edit-post">
@@ -548,10 +548,10 @@ export default function Admin() {
                 <span>{post.image ? 'Trocar imagem' : 'Escolher imagem'}</span>
                 <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" onChange={(e) => {
                   const file = e.target.files[0]; e.target.value = '';
-                  startCrop(file, 1, 'foto do feed', async (cropped) => {
+                  startCrop(file, 1080 / 1430, 'foto do feed (1080×1430)', async (cropped) => {
                     const url = await uploadImage(cropped, () => {});
                     if (url) setFeedPosts(feedPostsEdit.map((x) => (x.id === post.id ? { ...x, image: url } : x)));
-                  });
+                  }, { w: 1080, h: 1430 });
                 }} />
               </span>
             </label>

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 // Cortador de foto: arrastar para enquadrar, zoom por slider/pinça/roda,
 // pré-visualização ao vivo na polaroid igual ao site. Confirmar gera o
 // arquivo já cortado (só então sobe pro ImageKit).
-export default function Cropper({ file, aspect, title, onConfirm, onCancel }) {
+export default function Cropper({ file, aspect, title, outputSize, onConfirm, onCancel }) {
   const [url, setUrl] = useState('');
   const [nat, setNat] = useState(null); // {w,h} tamanho natural
   const [frame, setFrame] = useState({ w: 320, h: 320 / aspect });
@@ -94,8 +94,8 @@ export default function Cropper({ file, aspect, title, onConfirm, onCancel }) {
     const scale = base * zoom;
     const sx = -off.x / scale; const sy = -off.y / scale;
     const sw = frame.w / scale; const sh = frame.h / scale;
-    const outW = Math.min(1200, Math.round(sw));
-    const outH = Math.round(outW / aspect);
+    const outW = outputSize?.w || Math.min(1200, Math.round(sw));
+    const outH = outputSize?.h || Math.round(outW / aspect);
     const canvas = document.createElement('canvas');
     canvas.width = outW; canvas.height = outH;
     const img = new Image();
@@ -123,7 +123,7 @@ export default function Cropper({ file, aspect, title, onConfirm, onCancel }) {
         <p className="admin-hint">Arraste a foto para enquadrar e use o zoom (ou a pinça com dois dedos). É assim que ela vai ficar no site.</p>
         {loadError && <p className="crop-error" role="alert">{loadError}</p>}
         {!nat && !loadError && <p className="admin-hint">Abrindo a foto…</p>}
-        <div className="crop-frame" ref={frameRef} style={{ aspectRatio: String(aspect) }}
+        <div className="crop-frame" ref={frameRef} style={{ aspectRatio: String(aspect), maxWidth: `min(440px, calc(58dvh * ${aspect}))` }}
           onPointerDown={onPointerDown} onPointerMove={onPointerMove}
           onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
           onWheel={(e) => applyZoom(zoom * (e.deltaY < 0 ? 1.08 : 0.93))}>
