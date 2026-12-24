@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { LANGS, T, DEFAULT_PROJECTS, APPS, ESTIMATE_SERVICES, COMBOS } from './i18n.js';
 import { IMG_UFOB, IMG_MESA, IMG_PROJETO_ENSAIO } from './images.js';
 
@@ -285,12 +286,63 @@ export default function App({ editor = null }) {
     document.querySelector('meta[name="theme-color"]')
       ?.setAttribute('content', theme === 'dark' ? '#0b1220' : '#004AAD');
   }, [theme]);
+  // Troca de tema com onda: a nova cor nasce no botão e se espalha em
+  // círculo até cobrir a tela. Com View Transitions, o tema novo é
+  // revelado dentro do círculo; sem suporte, um círculo da cor nova
+  // expande e depois some revelando o tema já trocado.
+  const themeAnimating = useRef(false);
+  const toggleTheme = (e) => {
+    if (themeAnimating.current) return;
+    const next = theme === 'dark' ? 'light' : 'dark';
+    const apply = () => {
+      document.documentElement.dataset.theme = next;
+      setTheme(next);
+    };
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { apply(); return; }
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const r = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+    themeAnimating.current = true;
+    if (document.startViewTransition) {
+      const root = document.documentElement;
+      root.style.setProperty('--theme-x', `${x}px`);
+      root.style.setProperty('--theme-y', `${y}px`);
+      root.style.setProperty('--theme-r', `${r}px`);
+      root.classList.add('theme-waving');
+      const transition = document.startViewTransition(() => flushSync(apply));
+      transition.finished.finally(() => {
+        root.classList.remove('theme-waving');
+        themeAnimating.current = false;
+      });
+      return;
+    }
+    const wave = document.createElement('div');
+    wave.className = 'theme-wave-fallback';
+    wave.style.left = `${x}px`;
+    wave.style.top = `${y}px`;
+    wave.style.width = wave.style.height = `${r * 2}px`;
+    wave.style.background = next === 'dark' ? '#0b1220' : '#f7f5ef';
+    document.body.appendChild(wave);
+    const grow = wave.animate(
+      [{ transform: 'translate(-50%,-50%) scale(0)' }, { transform: 'translate(-50%,-50%) scale(1)' }],
+      { duration: 650, easing: 'cubic-bezier(.65,0,.25,1)', fill: 'forwards' },
+    );
+    grow.finished.then(() => {
+      apply();
+      const fade = wave.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: 'ease', fill: 'forwards' });
+      return fade.finished;
+    }).catch(() => apply()).finally(() => {
+      wave.remove();
+      themeAnimating.current = false;
+    });
+  };
   const themeBtn = (
-    <button type="button" className="theme-btn" onClick={() => setTheme((v) => (v === 'dark' ? 'light' : 'dark'))}
+    <button type="button" className="theme-btn" onClick={toggleTheme}
       aria-pressed={theme === 'dark'}
       aria-label={theme === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro'}
       title={theme === 'dark' ? 'Modo claro' : 'Modo escuro'}>
-      <ThemeIcon dark={theme === 'dark'} />
+      <span key={theme} className="theme-icon"><ThemeIcon dark={theme === 'dark'} /></span>
     </button>
   );
   // Nasce com a última versão conhecida (cache local); sem cache, as fotos

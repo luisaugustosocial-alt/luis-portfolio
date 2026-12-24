@@ -705,6 +705,28 @@ html.skill-drag-lock body{touch-action:none;user-select:none;-webkit-user-select
 }
 .theme-btn:hover{transform:translateY(-2px) scale(1.06) rotate(-4deg)}
 .theme-btn:active{transform:translateY(2px) scale(.95);box-shadow:0 1px 0 rgba(0,74,173,.85)}
+.theme-icon{display:inline-flex;animation:theme-icon-in .45s cubic-bezier(.2,.9,.3,1.5)}
+@keyframes theme-icon-in{from{transform:rotate(-100deg) scale(.5);opacity:0}to{transform:none;opacity:1}}
+/* onda da troca de tema: círculo nasce no botão e cobre a tela */
+html.theme-waving::view-transition-old(root),
+html.theme-waving::view-transition-new(root){animation:none;mix-blend-mode:normal}
+html.theme-waving::view-transition-old(root){z-index:1}
+html.theme-waving::view-transition-new(root){
+  z-index:2;
+  animation:theme-wave .8s cubic-bezier(.65,0,.25,1) both;
+}
+@keyframes theme-wave{
+  from{clip-path:circle(0px at var(--theme-x,50%) var(--theme-y,50%))}
+  to{clip-path:circle(var(--theme-r,150vmax) at var(--theme-x,50%) var(--theme-y,50%))}
+}
+.theme-wave-fallback{
+  position:fixed;z-index:9998;border-radius:50%;pointer-events:none;
+  transform:translate(-50%,-50%) scale(0);will-change:transform,opacity;
+}
+@media (prefers-reduced-motion:reduce){
+  .theme-icon{animation:none}
+  html.theme-waving::view-transition-new(root){animation:none}
+}
 .topbar .theme-btn{margin-left:auto}
 .topbar .lang{margin-left:0}
 .feed-topbar-row .theme-btn{margin-left:auto}
