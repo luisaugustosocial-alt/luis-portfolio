@@ -879,3 +879,7 @@ html[data-theme="dark"] .legal-footer{border-top-color:rgba(138,184,255,.25)}
 html[data-theme="dark"] .timeline{border-left-color:rgba(138,184,255,.4)}
 html[data-theme="dark"] .admin-form fieldset{border-color:rgba(138,184,255,.35)}
 html[data-theme="dark"] .admin-list li{border-color:rgba(138,184,255,.3)}
+
+/* VLibras: botão de acessibilidade sempre visível, inclusive sobre o feed */
+[vw-access-button]{z-index:600!important}
+[vw-plugin-wrapper]{z-index:599!important}
