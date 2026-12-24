@@ -612,9 +612,9 @@ export default function Admin() {
 
   const feedProject = feedModalId ? projects.find((pr) => pr.id === feedModalId) : null;
   const feedPostsEdit = feedModalId && Array.isArray(projectFeeds[feedModalId]) ? projectFeeds[feedModalId] : [];
-  const setFeedPosts = (posts) => { setProjectFeeds((cur) => ({ ...cur, [feedModalId]: posts })); markDirty(); };
+  const setFeedPosts = (posts) => { const pid = feedModalId; setProjectFeeds((cur) => ({ ...cur, [pid]: typeof posts === 'function' ? posts(Array.isArray(cur[pid]) ? cur[pid] : []) : posts })); markDirty(); };
   const feedStoriesEdit = feedModalId && Array.isArray(projectStories[feedModalId]) ? projectStories[feedModalId] : [];
-  const setFeedStories = (stories) => { setProjectStories((cur) => ({ ...cur, [feedModalId]: stories })); markDirty(); };
+  const setFeedStories = (stories) => { const pid = feedModalId; setProjectStories((cur) => ({ ...cur, [pid]: typeof stories === 'function' ? stories(Array.isArray(cur[pid]) ? cur[pid] : []) : stories })); markDirty(); };
   const deleteComment = async (c) => {
     if (!window.confirm(`Excluir o comentário de "${c.name}"?`)) return;
     try {
@@ -674,11 +674,11 @@ export default function Admin() {
                 <input type="file" accept={(story.type === 'video' || story.video) ? 'video/mp4,video/webm,video/quicktime' : 'image/jpeg,image/png,image/webp,image/gif,image/avif'} onChange={(e) => {
                   const file = e.target.files[0]; e.target.value = '';
                   if (story.type === 'video' || story.video) {
-                    uploadVideo(file, (url) => setFeedStories(feedStoriesEdit.map((x) => (x.id === story.id ? { ...x, type: 'video', video: url, image: '' } : x))));
+                    uploadVideo(file, (url) => setFeedStories((cur) => cur.map((x) => (x.id === story.id ? { ...x, type: 'video', video: url, image: '' } : x))));
                   } else {
                     startCrop(file, 9 / 16, 'foto do story (9:16)', async (cropped) => {
                       const url = await uploadImage(cropped, () => {});
-                      if (url) setFeedStories(feedStoriesEdit.map((x) => (x.id === story.id ? { ...x, type: 'image', image: url, video: '' } : x)));
+                      if (url) setFeedStories((cur) => cur.map((x) => (x.id === story.id ? { ...x, type: 'image', image: url, video: '' } : x)));
                     }, { w: 1080, h: 1920 });
                   }
                 }} />
@@ -723,11 +723,11 @@ export default function Admin() {
                 <input type="file" accept={(post.type === 'video' || post.video) ? 'video/mp4,video/webm,video/quicktime' : 'image/jpeg,image/png,image/webp,image/gif,image/avif'} onChange={(e) => {
                   const file = e.target.files[0]; e.target.value = '';
                   if (post.type === 'video' || post.video) {
-                    uploadVideo(file, (url) => setFeedPosts(feedPostsEdit.map((x) => (x.id === post.id ? { ...x, type: 'video', video: url } : x))));
+                    uploadVideo(file, (url) => setFeedPosts((cur) => cur.map((x) => (x.id === post.id ? { ...x, type: 'video', video: url } : x))));
                   } else {
                     startCrop(file, 1080 / 1350, 'foto do feed (1080×1350)', async (cropped) => {
                       const url = await uploadImage(cropped, () => {});
-                      if (url) setFeedPosts(feedPostsEdit.map((x) => (x.id === post.id ? { ...x, type: 'image', image: url, video: '' } : x)));
+                      if (url) setFeedPosts((cur) => cur.map((x) => (x.id === post.id ? { ...x, type: 'image', image: url, video: '' } : x)));
                     }, { w: 1080, h: 1350 });
                   }
                 }} />
