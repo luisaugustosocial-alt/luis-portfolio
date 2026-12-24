@@ -756,7 +756,7 @@ export default function App({ editor = null }) {
   const storiesRaw = feedProject && Array.isArray(texts.projectStories?.[feedProject.id])
     ? texts.projectStories[feedProject.id].filter((st) => st && (st.image || st.video || st.media)).map(normalizePost)
     : [];
-  const feedStories = feedProject ? (storiesRaw.length ? storiesRaw : allFeedPosts.slice(0, 8)) : [];
+  const feedStories = feedProject ? storiesRaw : []; // story só o que ele adicionar como story; feed não vira story
   const testimonials = editing ? editor.testimonials : (Array.isArray(texts.testimonials) ? texts.testimonials : []);
   const openFeed = (p) => {
     if (editing) return;
@@ -1416,10 +1416,10 @@ export default function App({ editor = null }) {
                   <img key={feedStories[storyIndex].id} src={feedStories[storyIndex].media} alt={pick(feedStories[storyIndex].caption) || ''} draggable={false} />
                 )}
                 {pick(feedStories[storyIndex].caption) && <p className="story-caption">{pick(feedStories[storyIndex].caption)}</p>}
-                <div className="story-nav">
-                  <button type="button" disabled={storyIndex <= 0} onClick={() => setStoryIndex(storyIndex - 1)} aria-label="←">‹</button>
-                  <button type="button" disabled={storyIndex >= feedStories.length - 1} onClick={() => setStoryIndex(storyIndex + 1)} aria-label="→">›</button>
-                </div>
+                <button type="button" className="story-tap left" aria-label="Story anterior"
+                  onClick={() => setStoryIndex((cur) => (cur === null || cur <= 0 ? cur : cur - 1))} />
+                <button type="button" className="story-tap right" aria-label="Próximo story"
+                  onClick={() => setStoryIndex((cur) => (cur === null || cur >= feedStories.length - 1 ? null : cur + 1))} />
               </div>
             </div>
           )}

@@ -1005,3 +1005,8 @@ html[data-theme="dark"] .comment-form input,html[data-theme="dark"] .comment-for
 .vp-track:before{content:'';position:absolute;left:0;right:0;height:5px;border-radius:999px;background:rgba(255,255,255,.38)}
 .vp-fill{position:absolute;left:0;height:5px;border-radius:999px;background:#2f8cff}
 .vp-dot{position:absolute;width:15px;height:15px;border-radius:50%;background:#fff;border:3px solid #004aad;transform:translateX(-50%);box-shadow:0 2px 8px rgba(0,0,0,.5)}
+
+.story-card{position:relative}
+.story-tap{position:absolute;top:0;bottom:0;width:32%;background:none;border:0;cursor:pointer;z-index:3}
+.story-tap.left{left:0}.story-tap.right{right:0}
+.story-head,.story-progress{position:relative;z-index:4}
