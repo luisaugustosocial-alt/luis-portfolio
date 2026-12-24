@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 // Player de vídeo personalizado no estilo Instagram: botão de play
 // grande no centro, barra de tempo azul do site, tempo atual/total,
 // som e tela cheia mostrando o vídeo inteiro (object-fit: contain).
-export default function VideoPlayer({ src, poster, autoPlay = false, onEnded }) {
+export default function VideoPlayer({ src, poster, autoPlay = false, onEnded, playlist = null, playlistIndex = 0 }) {
   const wrapRef = useRef(null);
   const videoRef = useRef(null);
   const [playing, setPlaying] = useState(false);
@@ -15,6 +15,9 @@ export default function VideoPlayer({ src, poster, autoPlay = false, onEnded }) 
   const [liked, setLiked] = useState(false);
   const hideTimer = useRef(null);
   const lastTap = useRef(0);
+  const touchY = useRef(null);
+  const [cur, setCur] = useState(playlistIndex);
+  const curSrc = playlist && playlist.length ? playlist[cur] : src;
 
   const fmt = (s) => {
     if (!Number.isFinite(s)) return '0:00';
@@ -28,7 +31,7 @@ export default function VideoPlayer({ src, poster, autoPlay = false, onEnded }) 
   };
   useEffect(() => () => clearTimeout(hideTimer.current), []);
   
-  useEffect(() => { if (autoPlay) videoRef.current?.play().catch(() => {}); }, [autoPlay, src]);
+  useEffect(() => { if (autoPlay || isFs) videoRef.current?.play().catch(() => {}); }, [autoPlay, curSrc, isFs]);
 
   const toggle = () => {
     const v = videoRef.current; if (!v) return;
@@ -64,8 +67,15 @@ export default function VideoPlayer({ src, poster, autoPlay = false, onEnded }) 
   const pct = duration ? (time / duration) * 100 : 0;
 
   return (
-    <div ref={wrapRef} className={isFs ? 'vp vp-fs' : 'vp'} onMouseMove={poke} onTouchStart={poke}>
-      <video ref={videoRef} src={src} poster={poster || undefined} playsInline preload="auto"
+    <div ref={wrapRef} className={isFs ? 'vp vp-fs' : 'vp'} onMouseMove={poke}
+      onTouchStart={(e) => { poke(); touchY.current = e.touches[0].clientY; }}
+      onTouchEnd={(e) => {
+        if (!isFs || !playlist || touchY.current === null) return;
+        const dy = e.changedTouches[0].clientY - touchY.current; touchY.current = null;
+        if (dy < -60 && cur < playlist.length - 1) { setCur(cur + 1); setLiked(false); }
+        else if (dy > 60 && cur > 0) { setCur(cur - 1); setLiked(false); }
+      }}>
+      <video ref={videoRef} src={curSrc} poster={poster || undefined} playsInline preload="auto"
         onClick={onVideoTap}
         onPlay={() => { setPlaying(true); poke(); }}
         onPause={() => { setPlaying(false); setShowBar(true); }}

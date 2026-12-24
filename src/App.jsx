@@ -1322,7 +1322,7 @@ export default function App({ editor = null }) {
                 </div>
               )}
               {feedPosts.length === 0 && <p className="feed-empty-tab">{t.feedEmpty || T.pt.feedEmpty}</p>}
-              {feedPosts.map((post) => {
+              {feedPosts.map((post, postIdx) => {
                 const postComments = comments.filter((c) => String(c.postId) === String(post.id));
                 const form = commentForms[post.id] || {};
                 const setForm = (patch) => setCommentForms((cur) => ({ ...cur, [post.id]: { ...(cur[post.id] || {}), ...patch } }));
@@ -1334,7 +1334,7 @@ export default function App({ editor = null }) {
                   </header>
                   <div className="feed-post-img" onDoubleClick={post.type === 'video' ? undefined : () => toggleLike(post.id)}>
                     {post.type === 'video' ? (
-                      <VideoPlayer src={post.media} poster={post.image || undefined} />
+                      <VideoPlayer src={post.media} poster={post.image || undefined} playlist={feedPosts.filter((x) => x.type === 'video').map((x) => x.media)} playlistIndex={feedPosts.filter((x) => x.type === 'video').findIndex((x) => x.id === post.id)} />
                     ) : (
                       <img src={post.media} alt={pick(post.caption) || ''} loading="lazy" draggable={false} />
                     )}
