@@ -1073,14 +1073,19 @@ export default function App({ editor = null }) {
         <div className="feed-page" role="dialog" aria-modal="true"
           aria-label={feedProject ? pick(feedProject.title) : t.feedView}>
           <div className="feed-topbar">
-            <button type="button" className="feed-back" onClick={closeFeed}>← {t.feedBack || T.pt.feedBack}</button>
-            <span className="feed-brand">{t.brandTop} {t.brandBottom}</span>
-            {feedProject && (
-              <button type="button" className="feed-share-top" onClick={() => shareProject(feedProject)}
-                aria-label={t.feedShare || T.pt.feedShare} title={t.feedShare || T.pt.feedShare}>
-                <ShareIcon />
-              </button>
-            )}
+            <div className="feed-topbar-row">
+              <button type="button" className="feed-back" onClick={closeFeed}>← {t.feedBack || T.pt.feedBack}</button>
+              <span className="feed-brand">{t.brandTop} {t.brandBottom}</span>
+              {feedProject && (
+                <button type="button" className="feed-share-top" onClick={() => shareProject(feedProject)}
+                  aria-label={t.feedShare || T.pt.feedShare} title={t.feedShare || T.pt.feedShare}>
+                  <ShareIcon />
+                </button>
+              )}
+            </div>
+            <div className="feed-tabs">
+              <span className="feed-foryou" aria-current="page">For You</span>
+            </div>
           </div>
           {shareMsg && <p className="feed-copied" role="status">{shareMsg}</p>}
           {!feedProject ? (
