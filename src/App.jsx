@@ -129,6 +129,20 @@ function ShareIcon() {
     </svg>
   );
 }
+function ThemeIcon({ dark }) {
+  return dark ? (
+    <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none"
+      stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    </svg>
+  ) : (
+    <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none"
+      stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+    </svg>
+  );
+}
 function currencyList(lang) {
   let codes = [];
   try { codes = Intl.supportedValuesOf('currency'); } catch { codes = Object.keys(FX_LAST_KNOWN); }
@@ -258,6 +272,27 @@ export default function App({ editor = null }) {
   const editing = !!editor;
   const [lang, setLang] = useState(() => localStorage.getItem('luis-portfolio-lang') || 'pt');
   const [langOpen, setLangOpen] = useState(false);
+  // Modo claro/escuro: lembra a escolha; sem escolha, segue o aparelho.
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem('luis-portfolio-theme')
+        || (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    } catch { return 'light'; }
+  });
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem('luis-portfolio-theme', theme); } catch { /* sem storage */ }
+    document.querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', theme === 'dark' ? '#0b1220' : '#004AAD');
+  }, [theme]);
+  const themeBtn = (
+    <button type="button" className="theme-btn" onClick={() => setTheme((v) => (v === 'dark' ? 'light' : 'dark'))}
+      aria-pressed={theme === 'dark'}
+      aria-label={theme === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro'}
+      title={theme === 'dark' ? 'Modo claro' : 'Modo escuro'}>
+      <ThemeIcon dark={theme === 'dark'} />
+    </button>
+  );
   // Nasce com a última versão conhecida (cache local); sem cache, as fotos
   // esperam o Firestore atrás de placeholder — nunca mostram a antiga.
   const [initialCache] = useState(() => (editing ? null : readContentCache()));
@@ -700,6 +735,7 @@ export default function App({ editor = null }) {
           <a href="#experiencia"><Editable value={t.navExperience} onCommit={onText('navExperience')} /></a>
           <a href="#contato"><Editable value={t.navContact} onCommit={onText('navContact')} /></a>
         </nav>
+        {themeBtn}
         {editing ? <span className="edit-lang-badge">Editando em português · tradução automática ao salvar</span> : (
         <div className="lang">
           <button type="button" className="lang-btn" onClick={() => setLangOpen((v) => !v)} aria-haspopup="listbox" aria-expanded={langOpen}>
@@ -1076,6 +1112,7 @@ export default function App({ editor = null }) {
             <div className="feed-topbar-row">
               <button type="button" className="feed-back" onClick={closeFeed}>← {t.feedBack || T.pt.feedBack}</button>
               <span className="feed-brand">{t.brandTop} {t.brandBottom}</span>
+              {themeBtn}
               {feedProject && (
                 <button type="button" className="feed-share-top" onClick={() => shareProject(feedProject)}
                   aria-label={t.feedShare || T.pt.feedShare} title={t.feedShare || T.pt.feedShare}>

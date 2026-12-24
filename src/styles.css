@@ -694,3 +694,188 @@ html.skill-drag-lock body{touch-action:none;user-select:none;-webkit-user-select
   .feed-like.liked{animation:none}
   .feed-cell img{transition:none}
 }
+
+/* ---------- modo claro / escuro ---------- */
+.theme-btn{
+  flex:0 0 auto;width:42px;height:42px;border-radius:50%;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;
+  font:inherit;color:var(--blue);background:#fff;border:2.5px solid var(--blue);
+  box-shadow:0 4px 0 rgba(0,74,173,.85);
+  transition:transform .18s cubic-bezier(.2,.9,.3,1.6),box-shadow .18s;
+}
+.theme-btn:hover{transform:translateY(-2px) scale(1.06) rotate(-4deg)}
+.theme-btn:active{transform:translateY(2px) scale(.95);box-shadow:0 1px 0 rgba(0,74,173,.85)}
+.topbar .theme-btn{margin-left:auto}
+.topbar .lang{margin-left:0}
+.feed-topbar-row .theme-btn{margin-left:auto}
+.feed-topbar-row .feed-brand{margin-left:auto}
+.feed-topbar-row .feed-brand + .theme-btn{margin-left:0}
+@media (max-width:520px){
+  .topbar{gap:10px;padding:10px 14px}
+  .lang-btn{padding:8px 12px}
+  .feed-brand{display:none}
+}
+html[data-theme="dark"]{
+  --blue:#8ab8ff; --blue-dark:#b7d2ff; --paper:#0b1220; --ink:#e6efff;
+  --shadow:0 14px 34px rgba(0,0,0,.55);
+  --surface:#14213a; --surface2:#1b2c4d; --btn-bg:#0057cc; --btn-bg-hover:#004aad;
+  color-scheme:dark;
+}
+html[data-theme="dark"] body{
+  color:#dbe7ff;
+  background:
+    radial-gradient(ellipse 80% 50% at 20% 0%,rgba(0,87,204,.22),transparent),
+    radial-gradient(ellipse 60% 40% at 90% 30%,rgba(0,87,204,.14),transparent),
+    var(--paper);
+}
+html[data-theme="dark"] .topbar,
+html[data-theme="dark"] .feed-topbar{
+  background:rgba(11,18,32,.94);border-bottom-color:rgba(138,184,255,.25);
+}
+html[data-theme="dark"] .feed-page{
+  background:radial-gradient(ellipse 80% 50% at 20% 0%,rgba(0,87,204,.22),transparent),var(--paper);
+}
+html[data-theme="dark"] .theme-btn{
+  background:var(--surface2);color:#ffd76a;border-color:rgba(138,184,255,.6);
+  box-shadow:0 4px 0 rgba(0,0,0,.6);
+}
+/* superfícies que eram brancas viram escuras, texto claro */
+html[data-theme="dark"] .lang-menu,
+html[data-theme="dark"] .btn.ghost,
+html[data-theme="dark"] .polaroid,
+html[data-theme="dark"] .chip,
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .exp .dot,
+html[data-theme="dark"] .admin-box,
+html[data-theme="dark"] .admin-list button,
+html[data-theme="dark"] .estimate-card,
+html[data-theme="dark"] .estimate-check,
+html[data-theme="dark"] .combos-hint,
+html[data-theme="dark"] .combo-card,
+html[data-theme="dark"] .combo-check,
+html[data-theme="dark"] .combos-arrow,
+html[data-theme="dark"] .combos-dots button,
+html[data-theme="dark"] .feed-back,
+html[data-theme="dark"] .feed-avatar,
+html[data-theme="dark"] .feed-post,
+html[data-theme="dark"] .feed-edit-post,
+html[data-theme="dark"] .edit-add-btn,
+html[data-theme="dark"] .edit-card-actions button,
+html[data-theme="dark"] .edit-file-btn,
+html[data-theme="dark"] .edit-chip button,
+html[data-theme="dark"] .edit-remove,
+html[data-theme="dark"] .modal-close,
+html[data-theme="dark"] .crop-preview,
+html[data-theme="dark"] .seal{
+  background:var(--surface);color:#dbe7ff;
+}
+html[data-theme="dark"] .polaroid figcaption,
+html[data-theme="dark"] .crop-preview figcaption{color:#dbe7ff}
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .combo-card{box-shadow:0 8px 0 rgba(0,0,0,.65)}
+html[data-theme="dark"] .combo-card:hover{box-shadow:0 14px 0 rgba(0,0,0,.65)}
+html[data-theme="dark"] .admin-box{box-shadow:0 8px 0 rgba(0,0,0,.65)}
+html[data-theme="dark"] .btn.ghost{color:var(--blue);box-shadow:0 8px 0 rgba(0,0,0,.6)}
+html[data-theme="dark"] .btn.ghost:hover{box-shadow:0 11px 0 rgba(0,0,0,.6)}
+html[data-theme="dark"] .btn.ghost:active{box-shadow:0 2px 0 rgba(0,0,0,.6)}
+html[data-theme="dark"] .feed-back{color:var(--blue);box-shadow:0 5px 0 rgba(0,0,0,.6)}
+html[data-theme="dark"] .feed-back:active{box-shadow:0 2px 0 rgba(0,0,0,.6)}
+html[data-theme="dark"] .combos-arrow{color:var(--blue);box-shadow:0 5px 0 rgba(0,0,0,.6)}
+html[data-theme="dark"] .combos-arrow:disabled{box-shadow:none;opacity:.4}
+html[data-theme="dark"] .edit-add-btn.big{box-shadow:0 6px 0 rgba(0,0,0,.65)}
+html[data-theme="dark"] .estimate-card.active{background:rgba(138,184,255,.16);box-shadow:0 7px 0 rgba(0,0,0,.65)}
+/* botões preenchidos: azul forte com texto branco (contraste) */
+html[data-theme="dark"] .btn,
+html[data-theme="dark"] .lang-btn,
+html[data-theme="dark"] .marquee,
+html[data-theme="dark"] .estimate-total,
+html[data-theme="dark"] .combo-card.featured,
+html[data-theme="dark"] .editor-toolbar,
+html[data-theme="dark"] .upload-toast,
+html[data-theme="dark"] .feed-copied{
+  background:var(--btn-bg);color:#fff;border-color:var(--btn-bg);
+}
+html[data-theme="dark"] .btn{box-shadow:0 8px 0 #002f6e}
+html[data-theme="dark"] .btn:hover{background:var(--btn-bg-hover);box-shadow:0 11px 0 #002f6e}
+html[data-theme="dark"] .btn:active{box-shadow:0 2px 0 #002f6e}
+html[data-theme="dark"] .lang-btn:hover{background:var(--btn-bg-hover)}
+html[data-theme="dark"] .combo-card.featured{box-shadow:0 8px 0 #002f6e}
+html[data-theme="dark"] .combo-card.featured:hover{box-shadow:0 14px 0 #002f6e}
+html[data-theme="dark"] .combo-card.featured .combo-items li{color:#fff}
+html[data-theme="dark"] .combo-card.featured .combo-check{background:var(--surface);border-color:#fff;color:#fff}
+html[data-theme="dark"] .editor-save{background:var(--surface2);color:#fff;border-color:rgba(255,255,255,.65)}
+/* estados hover/ativo que preenchiam com --blue (claro demais p/ texto branco) */
+html[data-theme="dark"] .chip:hover,
+html[data-theme="dark"] .admin-list button:hover,
+html[data-theme="dark"] .edit-add-btn:hover,
+html[data-theme="dark"] .edit-card-actions button:hover,
+html[data-theme="dark"] .edit-file-btn:hover,
+html[data-theme="dark"] .modal-close:hover,
+html[data-theme="dark"] .combos-arrow:hover:not(:disabled),
+html[data-theme="dark"] .lang-menu button.active,
+html[data-theme="dark"] .currency-list button.active,
+html[data-theme="dark"] .estimate-card.active .estimate-check,
+html[data-theme="dark"] .exp h3 em,
+html[data-theme="dark"] .legal-langs button.on,
+html[data-theme="dark"] .combos-dots button.active{
+  background:var(--btn-bg);color:#fff;border-color:var(--btn-bg);
+}
+html[data-theme="dark"] .lang-menu button,
+html[data-theme="dark"] .currency-list button{color:#dbe7ff}
+html[data-theme="dark"] .lang-menu button:hover,
+html[data-theme="dark"] .currency-list button:hover{background:rgba(138,184,255,.16)}
+html[data-theme="dark"] .nav a::after,
+html[data-theme="dark"] .feed-foryou::after{background:var(--blue)}
+/* formulários */
+html[data-theme="dark"] input,
+html[data-theme="dark"] textarea,
+html[data-theme="dark"] select{
+  background:var(--surface2);color:var(--ink);border-color:rgba(138,184,255,.45);
+}
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder{color:rgba(219,231,255,.55)}
+html[data-theme="dark"] .file-picker{background:rgba(138,184,255,.08)}
+html[data-theme="dark"] .admin-page code,
+html[data-theme="dark"] .edit-lang-badge{background:rgba(138,184,255,.14)}
+html[data-theme="dark"] .admin-hint{background:var(--surface2);color:#dbe7ff}
+html[data-theme="dark"] .admin-error,
+html[data-theme="dark"] .crop-error{background:#4a1717;color:#ffd7d7;border-color:#8a3a3a}
+html[data-theme="dark"] .admin-ok{background:#123d22;color:#c9f2d4}
+/* perigo / remover */
+html[data-theme="dark"] .edit-card-actions .danger,
+html[data-theme="dark"] .edit-remove,
+html[data-theme="dark"] .edit-remove-card{color:#ff9a8a;border-color:#ff9a8a;background:var(--surface)}
+html[data-theme="dark"] .edit-card-actions .danger:hover,
+html[data-theme="dark"] .edit-chip button:hover,
+html[data-theme="dark"] .edit-remove:hover{background:#b3261e;border-color:#b3261e;color:#fff}
+html[data-theme="dark"] .editor-tool-btn.danger{color:#ffb4a6;border-color:#ffb4a6}
+/* editor visual */
+html[data-theme="dark"] .editable{caret-color:var(--blue)}
+html[data-theme="dark"] .editable:hover{background:rgba(138,184,255,.12)}
+html[data-theme="dark"] .editable:focus{background:var(--surface2);color:var(--blue);-webkit-text-fill-color:var(--blue);caret-color:var(--blue)}
+html[data-theme="dark"] .editable::selection{background:rgba(138,184,255,.4);color:#fff;-webkit-text-fill-color:#fff}
+html[data-theme="dark"] .btn .editable:focus,
+html[data-theme="dark"] .marquee .editable:focus{color:#fff;-webkit-text-fill-color:#fff;caret-color:#fff;background:rgba(255,255,255,.2)}
+html[data-theme="dark"] .btn.ghost .editable:focus{color:var(--blue);-webkit-text-fill-color:var(--blue);caret-color:var(--blue)}
+html[data-theme="dark"] .drag-handle{color:rgba(219,231,255,.55)}
+html[data-theme="dark"] .drag-handle:hover{color:#fff;background:var(--surface2)}
+html[data-theme="dark"] .page.editing .card.dragging,
+html[data-theme="dark"] .page.editing .card.drag-settle{box-shadow:0 24px 40px rgba(0,0,0,.6),0 10px 0 rgba(0,0,0,.65)}
+/* fotos, placeholders, cortador, feed */
+html[data-theme="dark"] .photo-wait{background:linear-gradient(115deg,#1b2c4d 30%,#2a4470 50%,#1b2c4d 70%);background-size:220% 100%}
+html[data-theme="dark"] .feed-post-img,
+html[data-theme="dark"] .feed-cell,
+html[data-theme="dark"] .crop-frame,
+html[data-theme="dark"] .crop-preview-img{background:var(--surface2)}
+html[data-theme="dark"] .modal-card{background:var(--paper);color:#dbe7ff}
+html[data-theme="dark"] .modal-overlay,
+html[data-theme="dark"] .feed-post-overlay{background:rgba(2,6,16,.72)}
+/* textos e bordas restantes */
+html[data-theme="dark"] .legal-title,
+html[data-theme="dark"] .legal h2{color:var(--blue)}
+html[data-theme="dark"] .legal-langs button{color:#dbe7ff;border-color:rgba(138,184,255,.45)}
+html[data-theme="dark"] .footer,
+html[data-theme="dark"] .legal-footer{border-top-color:rgba(138,184,255,.25)}
+html[data-theme="dark"] .timeline{border-left-color:rgba(138,184,255,.4)}
+html[data-theme="dark"] .admin-form fieldset{border-color:rgba(138,184,255,.35)}
+html[data-theme="dark"] .admin-list li{border-color:rgba(138,184,255,.3)}
