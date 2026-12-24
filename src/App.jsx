@@ -963,6 +963,7 @@ export default function App({ editor = null }) {
                 placeholder="Pesquisar por nicho: política, redes sociais, marketing…" aria-label="Pesquisar projetos" />
             </div>
           )}
+          <p className="projects-hint">← Arraste para o lado →</p>
           <div className="projects">
             {shownProjects.filter((p) => {
               const q = projectSearch.trim().toLowerCase(); if (!q) return true;
