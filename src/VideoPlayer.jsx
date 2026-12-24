@@ -1,0 +1,86 @@
+import { useEffect, useRef, useState } from 'react';
+
+// Player de vídeo personalizado no estilo Instagram: botão de play
+// grande no centro, barra de tempo azul do site, tempo atual/total,
+// som e tela cheia mostrando o vídeo inteiro (object-fit: contain).
+export default function VideoPlayer({ src, poster, autoPlay = false, onEnded }) {
+  const wrapRef = useRef(null);
+  const videoRef = useRef(null);
+  const [playing, setPlaying] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [time, setTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [showBar, setShowBar] = useState(true);
+  const hideTimer = useRef(null);
+
+  const fmt = (s) => {
+    if (!Number.isFinite(s)) return '0:00';
+    const m = Math.floor(s / 60); const sec = Math.floor(s % 60);
+    return `${m}:${String(sec).padStart(2, '0')}`;
+  };
+  const poke = () => {
+    setShowBar(true);
+    clearTimeout(hideTimer.current);
+    hideTimer.current = setTimeout(() => setShowBar(false), 2600);
+  };
+  useEffect(() => () => clearTimeout(hideTimer.current), []);
+  useEffect(() => { if (autoPlay) videoRef.current?.play().catch(() => {}); }, [autoPlay, src]);
+
+  const toggle = () => {
+    const v = videoRef.current; if (!v) return;
+    if (v.paused) v.play().catch(() => {}); else v.pause();
+    poke();
+  };
+  const seek = (e) => {
+    const v = videoRef.current; if (!v || !duration) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+    v.currentTime = ratio * duration; setTime(v.currentTime); poke();
+  };
+  const fullscreen = () => {
+    const el = wrapRef.current; if (!el) return;
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+    else if (videoRef.current?.webkitEnterFullscreen) videoRef.current.webkitEnterFullscreen();
+  };
+  const pct = duration ? (time / duration) * 100 : 0;
+
+  return (
+    <div ref={wrapRef} className="vp" onMouseMove={poke} onTouchStart={poke}>
+      <video ref={videoRef} src={src} poster={poster || undefined} playsInline preload="auto"
+        onClick={toggle}
+        onPlay={() => { setPlaying(true); poke(); }}
+        onPause={() => { setPlaying(false); setShowBar(true); }}
+        onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+        onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+        onEnded={onEnded} />
+      {!playing && (
+        <button type="button" className="vp-play" onClick={toggle} aria-label="Play">
+          <svg viewBox="0 0 24 24" width="44" height="44" fill="currentColor"><path d="M8 5.5v13l11-6.5z" /></svg>
+        </button>
+      )}
+      <div className={`vp-bar ${showBar || !playing ? 'show' : ''}`}>
+        <button type="button" className="vp-btn" onClick={toggle} aria-label={playing ? 'Pausar' : 'Play'}>
+          {playing
+            ? <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z" /></svg>
+            : <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M8 5.5v13l11-6.5z" /></svg>}
+        </button>
+        <span className="vp-time">{fmt(time)}</span>
+        <div className="vp-track" onClick={seek} role="slider" aria-label="Tempo do vídeo" aria-valuenow={Math.round(pct)}>
+          <span className="vp-fill" style={{ width: `${pct}%` }} />
+          <span className="vp-dot" style={{ left: `${pct}%` }} />
+        </div>
+        <span className="vp-time">{fmt(duration)}</span>
+        <button type="button" className="vp-btn" aria-label={muted ? 'Ativar som' : 'Silenciar'}
+          onClick={() => { const v = videoRef.current; if (v) { v.muted = !v.muted; setMuted(v.muted); } poke(); }}>
+          {muted
+            ? <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9H4zm13.5 3 3-3-1.4-1.4-3 3-3-3L11.7 9l3 3-3 3 1.4 1.4 3-3 3 3 1.4-1.4-3-3z" /></svg>
+            : <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9H4zm13.5 3a3.5 3.5 0 0 0-2-3.15v6.3a3.5 3.5 0 0 0 2-3.15zm-2-7.6v2.1a5.5 5.5 0 0 1 0 11v2.1a7.5 7.5 0 0 0 0-15.2z" /></svg>}
+        </button>
+        <button type="button" className="vp-btn" onClick={fullscreen} aria-label="Tela cheia">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M4 4h6v2H6v4H4V4zm10 0h6v6h-2V6h-4V4zM4 14h2v4h4v2H4v-6zm14 0h2v6h-6v-2h4v-4z" /></svg>
+        </button>
+      </div>
+    </div>
+  );
+}

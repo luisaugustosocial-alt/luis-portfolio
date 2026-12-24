@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { LANGS, T, DEFAULT_PROJECTS, APPS, ESTIMATE_SERVICES, COMBOS } from './i18n.js';
 import { IMG_UFOB, IMG_MESA, IMG_PROJETO_ENSAIO } from './images.js';
+import VideoPlayer from './VideoPlayer.jsx';
 
 function useReveal(deps = []) {
   useEffect(() => {
@@ -1333,7 +1334,7 @@ export default function App({ editor = null }) {
                   </header>
                   <div className="feed-post-img" onDoubleClick={() => toggleLike(post.id)}>
                     {post.type === 'video' ? (
-                      <video src={post.media} poster={post.image || undefined} controls playsInline preload="auto" />
+                      <VideoPlayer src={post.media} poster={post.image || undefined} />
                     ) : (
                       <img src={post.media} alt={pick(post.caption) || ''} loading="lazy" draggable={false} />
                     )}
@@ -1409,7 +1410,7 @@ export default function App({ editor = null }) {
                   <button type="button" className="modal-close" aria-label="×" onClick={() => setStoryIndex(null)}>×</button>
                 </header>
                 {feedStories[storyIndex].type === 'video' ? (
-                  <video key={feedStories[storyIndex].id} src={feedStories[storyIndex].media} autoPlay controls playsInline
+                  <VideoPlayer key={feedStories[storyIndex].id} src={feedStories[storyIndex].media} autoPlay
                     onEnded={() => setStoryIndex((cur) => (cur === null || cur >= feedStories.length - 1 ? null : cur + 1))} />
                 ) : (
                   <img key={feedStories[storyIndex].id} src={feedStories[storyIndex].media} alt={pick(feedStories[storyIndex].caption) || ''} draggable={false} />
