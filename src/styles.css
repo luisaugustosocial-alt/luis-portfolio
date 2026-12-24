@@ -1016,3 +1016,7 @@ html[data-theme="dark"] .comment-form input,html[data-theme="dark"] .comment-for
 .vp-side-btn:active{transform:scale(1.18)}
 
 .feed-post-img .vp video{aspect-ratio:9/16;object-fit:cover}
+@media (max-width:760px){
+  .project .project-info{order:-1}
+  .project .project-photo-wrap{order:0}
+}
