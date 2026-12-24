@@ -208,7 +208,8 @@ export default function Admin() {
   const uploadVideo = async (file, onDone) => {
     if (!file || !user) return null;
     const okTypes = ['video/mp4', 'video/webm', 'video/quicktime'];
-    if (!okTypes.includes(file.type) || file.size > 400 * 1024 * 1024) {
+    const okExt = /\.(mp4|webm|mov)$/i.test(file.name || '');
+    if ((!okTypes.includes(file.type) && !okExt) || file.size > 400 * 1024 * 1024) {
       setError('Esse vídeo não serve: usa MP4, WebM ou MOV de até 400 MB.');
       return null;
     }
@@ -223,15 +224,15 @@ export default function Admin() {
       body.append('file', file); body.append('fileName', file.name);
       body.append('publicKey', publicKey); body.append('signature', signature);
       body.append('expire', String(expire)); body.append('token', ikToken);
-      body.append('folder', '/luis-portfolio');
+      body.append('folder', '/luis-portfolio'); body.append('useUniqueFileName', 'true');
       const up = await fetch('https://upload.imagekit.io/api/v1/files/upload', { method: 'POST', body });
-      const data = await up.json();
-      if (!up.ok || !data.url) throw new Error('upload');
+      const data = await up.json().catch(() => ({}));
+      if (!up.ok || !data.url) throw new Error(data.message || data.help || `Upload recusado (${up.status})`);
       if (onDone) onDone(data.url);
       setNotice('Vídeo enviado e aplicado ✓ Confira na prévia e salve para publicar.');
       setBusy(false); setUploading(false);
       return data.url;
-    } catch { setNotice(''); setError('O vídeo não subiu. Tenta de novo ou cole a URL do vídeo.'); }
+    } catch (err) { setNotice(''); setError(`O vídeo não subiu: ${err?.message || 'erro desconhecido'}. Tenta de novo ou cole a URL do vídeo.`); }
     setBusy(false); setUploading(false);
     return null;
   };
