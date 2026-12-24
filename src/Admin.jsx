@@ -208,8 +208,8 @@ export default function Admin() {
   const uploadVideo = async (file, onDone) => {
     if (!file || !user) return null;
     const okTypes = ['video/mp4', 'video/webm', 'video/quicktime'];
-    if (!okTypes.includes(file.type) || file.size > 50 * 1024 * 1024) {
-      setError('Esse vídeo não serve: usa MP4, WebM ou MOV de até 50 MB.');
+    if (!okTypes.includes(file.type) || file.size > 400 * 1024 * 1024) {
+      setError('Esse vídeo não serve: usa MP4, WebM ou MOV de até 400 MB.');
       return null;
     }
     setBusy(true); setUploading(true); setError('');
@@ -667,7 +667,7 @@ export default function Admin() {
                 <option value="image">Foto</option><option value="video">Vídeo</option>
               </select>
             </label>
-            <label>{(story.type === 'video' || story.video) ? 'Vídeo do story (MP4/WebM/MOV até 50 MB)' : 'Foto do story (9:16)'}
+            <label>{(story.type === 'video' || story.video) ? 'Vídeo do story (MP4/WebM/MOV até 400 MB)' : 'Foto do story (9:16)'}
               <span className="file-picker">
                 <span>{(story.image || story.video) ? 'Trocar arquivo' : 'Escolher arquivo'}</span>
                 <input type="file" accept={(story.type === 'video' || story.video) ? 'video/mp4,video/webm,video/quicktime' : 'image/jpeg,image/png,image/webp,image/gif,image/avif'} onChange={(e) => {
@@ -716,7 +716,7 @@ export default function Admin() {
                 <option value="image">Foto</option><option value="video">Vídeo</option>
               </select>
             </label>
-            <label>{(post.type === 'video' || post.video) ? 'Vídeo da publicação (MP4/WebM/MOV até 50 MB)' : 'Foto da publicação (1080×1350)'}
+            <label>{(post.type === 'video' || post.video) ? 'Vídeo da publicação (MP4/WebM/MOV até 400 MB)' : 'Foto da publicação (1080×1350)'}
               <span className="file-picker">
                 <span>{(post.image || post.video) ? 'Trocar arquivo' : 'Escolher arquivo'}</span>
                 <input type="file" accept={(post.type === 'video' || post.video) ? 'video/mp4,video/webm,video/quicktime' : 'image/jpeg,image/png,image/webp,image/gif,image/avif'} onChange={(e) => {
