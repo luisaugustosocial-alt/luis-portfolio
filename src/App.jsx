@@ -375,6 +375,7 @@ export default function App({ editor = null }) {
   const [estNotes, setEstNotes] = useState('');
   const [estError, setEstError] = useState('');
   const [comboIndex, setComboIndex] = useState(0);
+  const [projectSearch, setProjectSearch] = useState('');
   // Feed do projeto aberto (link direto /projeto/<nome>). A curtida é só
   // interativa: fica na memória da página e some ao atualizar — nada é salvo.
   const [feedSlug, setFeedSlug] = useState(() => (editing ? null : slugFromPath()));
@@ -955,8 +956,19 @@ export default function App({ editor = null }) {
               {!realProjects && <span className="edit-hint">Estes são os projetos padrão — importe para poder editá-los aqui.</span>}
             </div>
           )}
+          {!editing && (
+            <div className="project-search">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg>
+              <input type="search" value={projectSearch} onChange={(e) => setProjectSearch(e.target.value)}
+                placeholder="Pesquisar por nicho: política, redes sociais, marketing…" aria-label="Pesquisar projetos" />
+            </div>
+          )}
           <div className="projects">
-            {shownProjects.map((p, i) => (
+            {shownProjects.filter((p) => {
+              const q = projectSearch.trim().toLowerCase(); if (!q) return true;
+              const hay = [pick(p.title), pick(p.category), pick(p.description)].join(' ').toLowerCase();
+              return q.split(/\s+/).every((w) => hay.includes(w));
+            }).map((p, i) => (
               <article key={p.id} className={`project reveal ${i % 2 ? 'flip' : ''}`}>
                 <div className="project-photo-wrap">
                 <figure className={`polaroid big ${editing ? '' : 'project-open'}`}
