@@ -382,7 +382,6 @@ export default function App({ editor = null }) {
   const [likedPosts, setLikedPosts] = useState(() => new Set());
   const [shareMsg, setShareMsg] = useState('');
   const [feedTab, setFeedTab] = useState('feed');
-  const [shotWarn, setShotWarn] = useState(false);
   const [storyIndex, setStoryIndex] = useState(null);
   const [comments, setComments] = useState([]);
   const [commentForms, setCommentForms] = useState({});
@@ -740,17 +739,6 @@ export default function App({ editor = null }) {
   const apps = editing ? editor.apps : (Array.isArray(texts.apps) && texts.apps.length ? texts.apps : APPS);
   const shownProjects = editing ? (editor.projects.length ? editor.projects : DEFAULT_PROJECTS) : projects;
   const realProjects = !editing || editor.projects.length > 0;
-  useEffect(() => {
-    if (!feedSlug || editing) return undefined;
-    const warn = () => { setShotWarn(true); setTimeout(() => setShotWarn(false), 6000); };
-    const onKey = (e) => { if (e.key === 'PrintScreen') warn(); };
-    const onVis = () => { if (document.hidden) warn(); };
-    const onCtx = (e) => { e.preventDefault(); warn(); };
-    window.addEventListener('keyup', onKey);
-    document.addEventListener('visibilitychange', onVis);
-    document.addEventListener('contextmenu', onCtx);
-    return () => { window.removeEventListener('keyup', onKey); document.removeEventListener('visibilitychange', onVis); document.removeEventListener('contextmenu', onCtx); };
-  }, [feedSlug, editing]);
   const feedProject = !editing && feedSlug
     ? shownProjects.find((p) => projectSlug(p, shownProjects) === feedSlug || p.id === feedSlug)
     : null;
@@ -1299,7 +1287,7 @@ export default function App({ editor = null }) {
       </main>
 
       {feedSlug && !editing && (
-        <div className={shotWarn ? 'feed-page shot-blur' : 'feed-page'} role="dialog" aria-modal="true"
+        <div className="feed-page" role="dialog" aria-modal="true"
           aria-label={feedProject ? pick(feedProject.title) : t.feedView}>
           <div className="feed-topbar">
             <div className="feed-topbar-row">
@@ -1328,14 +1316,6 @@ export default function App({ editor = null }) {
             </div>
           </div>
           {shareMsg && <p className="feed-copied" role="status">{shareMsg}</p>}
-          {shotWarn && (
-            <div className="shot-warn" role="alert">
-              <b>Capturas de tela são proibidas neste feed.</b>
-              <p>Quer este conteúdo? Solicite direto comigo:</p>
-              <p>WhatsApp: +55 77 99867-4715<br />E-mail: luiis.artzs@gmail.com<br />Instagram: @luis.artsz</p>
-              <button type="button" onClick={() => setShotWarn(false)}>Entendi</button>
-            </div>
-          )}
           {!feedProject ? (
             <div className="feed-notfound">
               <p>{contentReady ? (t.feedEmpty || T.pt.feedEmpty) : '…'}</p>
