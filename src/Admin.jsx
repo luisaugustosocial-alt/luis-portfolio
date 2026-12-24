@@ -218,18 +218,44 @@ export default function Admin() {
     setNotice('Enviando o vídeo… espera um pouquinho.');
     try {
       const token = await user.getIdToken();
-      const { upload } = await import('@vercel/blob/client');
-      const blob = await upload(`videos/${file.name}`, file, {
-        access: 'public',
-        handleUploadUrl: '/api/blob-upload',
-        clientPayload: token,
-        multipart: file.size > 20 * 1024 * 1024,
-        onUploadProgress: ({ percentage }) => setUploadPct(Math.round(percentage)),
-      });
-      if (onDone) onDone(blob.url);
+      let videoUrl = '';
+      if (file.size <= 95 * 1024 * 1024) {
+        // ImageKit (rápido, até 100 MB) com progresso real via XHR
+        const authRes = await fetch('/api/imagekit-auth', { headers: { Authorization: `Bearer ${token}` } });
+        if (!authRes.ok) throw new Error('Não foi possível autorizar o upload.');
+        const { signature, expire, token: ikToken, publicKey } = await authRes.json();
+        const body = new FormData();
+        body.append('file', file); body.append('fileName', file.name);
+        body.append('publicKey', publicKey); body.append('signature', signature);
+        body.append('expire', String(expire)); body.append('token', ikToken);
+        body.append('folder', '/luis-portfolio'); body.append('useUniqueFileName', 'true');
+        videoUrl = await new Promise((resolve, reject) => {
+          const xhr = new XMLHttpRequest();
+          xhr.open('POST', 'https://upload.imagekit.io/api/v1/files/upload');
+          xhr.upload.onprogress = (e) => { if (e.lengthComputable) setUploadPct(Math.round((e.loaded / e.total) * 100)); };
+          xhr.onload = () => {
+            let data = {}; try { data = JSON.parse(xhr.responseText); } catch {}
+            if (xhr.status >= 200 && xhr.status < 300 && data.url) resolve(data.url);
+            else reject(new Error(data.message || `Upload recusado (${xhr.status})`));
+          };
+          xhr.onerror = () => reject(new Error('Falha de conexão no upload'));
+          xhr.send(body);
+        });
+      } else {
+        const { upload } = await import('@vercel/blob/client');
+        const blob = await upload(`videos/${file.name}`, file, {
+          access: 'public',
+          handleUploadUrl: '/api/blob-upload',
+          clientPayload: token,
+          multipart: true,
+          onUploadProgress: ({ percentage }) => setUploadPct(Math.round(percentage)),
+        });
+        videoUrl = blob.url;
+      }
+      if (onDone) onDone(videoUrl);
       setNotice('Vídeo enviado e aplicado ✓ Confira na prévia e salve para publicar.');
       setBusy(false); setUploading(false); setUploadPct(null);
-      return blob.url;
+      return videoUrl;
     } catch (err) { setUploadPct(null); setNotice(''); setError(`O vídeo não subiu: ${err?.message || 'erro desconhecido'}. Tenta de novo ou cole a URL do vídeo.`); }
     setBusy(false); setUploading(false);
     return null;
