@@ -133,9 +133,6 @@ function ShareIcon() {
 function CommentIcon() {
   return (<svg viewBox="0 0 24 24" width="25" height="25" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" /></svg>);
 }
-function WhatsAppIcon() {
-  return (<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" fill="currentColor"><path d="M16 3C9.4 3 4 8.3 4 14.9c0 2.4.7 4.7 2 6.7L4 29l7.6-2c1.3.7 2.9 1.1 4.4 1.1 6.6 0 12-5.3 12-11.9S22.6 3 16 3zm0 21.7c-1.4 0-2.8-.4-4-1.1l-.3-.2-3 .8.8-2.9-.2-.3a9.7 9.7 0 0 1-1.5-5.2C7.8 10.4 11.5 6.8 16 6.8s8.2 3.6 8.2 8.1-3.7 9.8-8.2 9.8zm4.5-7.3c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1-.2.3-.6.8-.8 1-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.4 0-.5l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.9.9-1.1 2.1-.2 3.7a11.6 11.6 0 0 0 4.5 4c1.7.8 2.3.9 3.1.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2 0-.1-.2-.2-.4-.3z"/></svg>);
-}
 export function NotFound() {
   const lang = localStorage.getItem('luis-portfolio-lang') || 'pt';
   const t = T[lang] || T.pt;
@@ -388,8 +385,6 @@ export default function App({ editor = null }) {
   const [commentForms, setCommentForms] = useState({});
   const [commentMsg, setCommentMsg] = useState({});
   const [openComments, setOpenComments] = useState(() => new Set());
-  const [deliveredShown, setDeliveredShown] = useState(0);
-  const deliveredRef = useRef(null);
   const combosRef = useRef(null);
   const comboDrag = useRef(null);
   const [fxChoice, setFxChoice] = useState(() => localStorage.getItem('luis-portfolio-currency') || '');
@@ -762,7 +757,6 @@ export default function App({ editor = null }) {
     : [];
   const feedStories = feedProject ? (storiesRaw.length ? storiesRaw : allFeedPosts.slice(0, 8)) : [];
   const testimonials = editing ? editor.testimonials : (Array.isArray(texts.testimonials) ? texts.testimonials : []);
-  const deliveredTotal = editing ? Number(editor.deliveredProjects || 0) : Number(texts.deliveredProjects || shownProjects.length || 0);
   const openFeed = (p) => {
     if (editing) return;
     const slug = projectSlug(p, shownProjects);
@@ -843,26 +837,6 @@ export default function App({ editor = null }) {
     const timer = setTimeout(() => setStoryIndex((cur) => (cur === null || cur >= feedStories.length - 1 ? null : cur + 1)), 5000);
     return () => clearTimeout(timer);
   }, [storyIndex, feedStories.length]);
-  // Contador animado de projetos entregues ao entrar na tela.
-  useEffect(() => {
-    const el = deliveredRef.current;
-    if (!el || editing) { setDeliveredShown(deliveredTotal); return undefined; }
-    let raf = 0;
-    const io = new IntersectionObserver((entries) => {
-      if (!entries[0].isIntersecting) return;
-      io.disconnect();
-      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setDeliveredShown(deliveredTotal); return; }
-      const start = performance.now();
-      const tick = (now) => {
-        const k = Math.min(1, (now - start) / 1600);
-        setDeliveredShown(Math.round(deliveredTotal * (1 - Math.pow(1 - k, 3))));
-        if (k < 1) raf = requestAnimationFrame(tick);
-      };
-      raf = requestAnimationFrame(tick);
-    }, { threshold: 0.35 });
-    io.observe(el);
-    return () => { io.disconnect(); cancelAnimationFrame(raf); };
-  }, [deliveredTotal, editing]);
   const estChosen = services.filter((sv) => estSelected.includes(sv.id));
   const estTotal = estChosen.reduce((sum, sv) => sum + sv.price, 0);
   const toggleService = (id) => setEstSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
@@ -1014,18 +988,6 @@ export default function App({ editor = null }) {
           </div>
         </section>
 
-        <section className="section delivered-section" ref={deliveredRef} aria-label={t.deliveredLabel || T.pt.deliveredLabel}>
-          <div className="delivered-card reveal">
-            {editing ? (
-              <span className="delivered-num"><input type="number" min="0" max="100000" value={editor.deliveredProjects}
-                aria-label="Projetos entregues" onChange={(e) => editor.onDeliveredProjects(e.target.value)} />+</span>
-            ) : <span className="delivered-num">{deliveredShown}+</span>}
-            <div>
-              <Editable as="h2" value={t.deliveredLabel || T.pt.deliveredLabel} onCommit={onText('deliveredLabel')} />
-              <Editable as="p" multiline value={t.deliveredText || T.pt.deliveredText} onCommit={onText('deliveredText')} />
-            </div>
-          </div>
-        </section>
 
         {(editing || testimonials.length > 0) && (
           <section id="depoimentos" className="section">
@@ -1463,13 +1425,6 @@ export default function App({ editor = null }) {
         </div>
       )}
 
-      {!editing && (
-        <a className="whatsapp-float" target="_blank" rel="noopener noreferrer"
-          href={`https://wa.me/${(t.heroPhone || '').replace(/\D/g, '').length >= 12 ? (t.heroPhone || '').replace(/\D/g, '') : '5577998674715'}`}
-          aria-label={t.whatsappLabel || T.pt.whatsappLabel} title={t.whatsappLabel || T.pt.whatsappLabel}>
-          <WhatsAppIcon />
-        </a>
-      )}
 
       <footer className="footer">
         <Editable value={t.footerBrand} onCommit={onText('footerBrand')} />

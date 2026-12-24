@@ -58,7 +58,6 @@ export default function Admin() {
   const [projectFeeds, setProjectFeeds] = useState({}); // feed de cada projeto: {idDoProjeto: [{id, image, caption:{pt,...}}]}
   const [projectStories, setProjectStories] = useState({});
   const [testimonials, setTestimonials] = useState([]);
-  const [deliveredProjects, setDeliveredProjects] = useState(0);
   const [comments, setComments] = useState([]);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [feedModalId, setFeedModalId] = useState(null);
@@ -106,7 +105,6 @@ export default function Admin() {
       if (data.projectFeeds && typeof data.projectFeeds === 'object') setProjectFeeds(data.projectFeeds);
       if (data.projectStories && typeof data.projectStories === 'object') setProjectStories(data.projectStories);
       if (Array.isArray(data.testimonials)) setTestimonials(data.testimonials.map((x) => ({ id: x.id, name: x.name?.pt || '', role: x.role?.pt || '', text: x.text?.pt || '' })));
-      if (Number.isFinite(Number(data.deliveredProjects))) setDeliveredProjects(Number(data.deliveredProjects));
       try {
         const { collection, getDocs } = await import('firebase/firestore');
         const cs = await getDocs(collection(db, 'comments'));
@@ -342,9 +340,7 @@ export default function Admin() {
     ['commentSend', 'Comentários — botão'], ['commentEmpty', 'Comentários — vazio'],
     ['commentThanks', 'Comentários — publicado'], ['commentError', 'Comentários — erro'], ['commentWait', 'Comentários — esperar'],
     ['testimonialsSub', 'Depoimentos — chapéu'], ['testimonialsTitle', 'Depoimentos — título'],
-    ['deliveredLabel', 'Contador — projetos entregues'], ['deliveredText', 'Contador — texto'],
     ['notFoundTitle', '404 — título'], ['notFoundText', '404 — texto'], ['notFoundBack', '404 — botão'],
-    ['whatsappLabel', 'Botão flutuante — WhatsApp'],
   ];
 
   const saveTexts = async (e) => {
@@ -457,7 +453,7 @@ export default function Admin() {
         });
       }
       const apps = appsText.split(',').map((a) => a.trim()).filter(Boolean);
-      const savedTexts = { ...byLang, apps, services: servicesOut, combos: combosOut, heroImages, siteImages, skills: skillsOut, experiences: expsOut, projectFeeds: projectFeedsOut, projectStories: projectStoriesOut, testimonials: testimonialsOut, deliveredProjects: Math.max(0, Math.min(100000, Number(deliveredProjects) || 0)) };
+      const savedTexts = { ...byLang, apps, services: servicesOut, combos: combosOut, heroImages, siteImages, skills: skillsOut, experiences: expsOut, projectFeeds: projectFeedsOut, projectStories: projectStoriesOut, testimonials: testimonialsOut };
       await setDoc(doc(db, 'settings', 'texts'), savedTexts, { merge: true });
       writeContentCache({ texts: savedTexts });
       setDirty(false);
@@ -558,8 +554,6 @@ export default function Admin() {
     onDeleteProject: removeProject,
     onEditFeed: (pr) => setFeedModalId(pr.id),
     testimonials,
-    deliveredProjects,
-    onDeliveredProjects: (v) => { setDeliveredProjects(v); markDirty(); },
     onTestimonialField: (id, field, value) => { setTestimonials((cur) => cur.map((x) => (x.id === id ? { ...x, [field]: value } : x))); markDirty(); },
     onAddTestimonial: () => { setTestimonials((cur) => [...cur, { id: `depoimento-${Date.now()}`, name: 'Nome do cliente', role: 'Cargo / empresa', text: 'Escreva o depoimento aqui.' }]); markDirty(); },
     onDeleteTestimonial: (tm) => { if (window.confirm('Excluir este depoimento?')) { setTestimonials((cur) => cur.filter((x) => x.id !== tm.id)); markDirty(); } },
@@ -947,12 +941,8 @@ export default function Admin() {
       </section>
 
       <section className="admin-box">
-        <h2>Contador, depoimentos e comentários</h2>
+        <h2>Depoimentos e comentários</h2>
         <div className="admin-form">
-          <label>Projetos entregues (contador animado)
-            <input type="number" min="0" max="100000" value={deliveredProjects}
-              onChange={(e) => { setDeliveredProjects(e.target.value); markDirty(); }} />
-          </label>
           <h3>Depoimentos de clientes</h3>
           {testimonials.map((tm, i) => (
             <fieldset key={tm.id}>
@@ -967,7 +957,7 @@ export default function Admin() {
             <button type="button" className="btn ghost" onClick={() => { setTestimonials([...testimonials, { id: `depoimento-${Date.now()}`, name: '', role: '', text: '' }]); markDirty(); }}>+ Adicionar depoimento</button>
             <button type="button" className="btn ghost" onClick={() => setCommentsOpen(true)}>Moderar comentários ({comments.length})</button>
           </div>
-          <p className="admin-hint">Depois de mexer no contador ou nos depoimentos, salve em "Salvar textos e valores" abaixo.</p>
+          <p className="admin-hint">Depois de mexer nos depoimentos, salve em "Salvar textos e valores" abaixo.</p>
         </div>
       </section>
 
