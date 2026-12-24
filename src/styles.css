@@ -971,14 +971,16 @@ html[data-theme="dark"] .admin-list li{border-color:rgba(138,184,255,.3)}
 .notfound-code{font-family:'Slackey',cursive;font-size:clamp(76px,18vw,140px);line-height:.95;color:var(--blue);display:block}
 .notfound-card h1{font-family:'Slackey',cursive;font-weight:400;font-size:clamp(26px,6vw,42px);margin:14px 0 10px}
 .notfound-card p{font-size:17px;line-height:1.6;margin-bottom:26px}
-.custom-cursor-dot,.custom-cursor-ring{position:fixed;left:0;top:0;pointer-events:none;z-index:9999;border-radius:50%;opacity:0}
-body.cursor-on .custom-cursor-dot,body.cursor-on .custom-cursor-ring{opacity:1}
-.custom-cursor-dot{width:8px;height:8px;background:var(--blue)}
-.custom-cursor-ring{width:36px;height:36px;border:2.5px solid rgba(0,74,173,.75);transition:width .18s,height .18s,border-color .18s,background .18s;margin:-18px 0 0 -18px}
-.custom-cursor-ring.hot{width:56px;height:56px;margin:-28px 0 0 -28px;background:rgba(0,74,173,.1);border-color:var(--blue)}
+/* Cursor de verdade, em seta azul estilizada, só com mouse no computador.
+   Sobre links/botões a seta clareia e ganha um ponto azul de clique. */
 @media (hover:hover) and (pointer:fine){
-  body.cursor-on,body.cursor-on a,body.cursor-on button,body.cursor-on [role="button"]{cursor:none}
-  body.cursor-on input,body.cursor-on textarea,body.cursor-on select{cursor:text}
+  html,body,*{cursor:url('/cursor-blue.svg') 7 3,auto !important}
+  a,button,[role="button"],label,summary,select,
+  .project-open,.project-feed-hint,.story-bubble,.polaroid{cursor:url('/cursor-blue-pointer.svg') 7 3,pointer !important}
+  input,textarea,[contenteditable="true"]{cursor:text !important}
+  .drag-handle,.crop-frame,.combos-viewport{cursor:grab !important}
+  .drag-handle:active,.crop-frame:active,.combos-viewport.dragging{cursor:grabbing !important}
+  button:disabled,.combos-arrow:disabled{cursor:url('/cursor-blue.svg') 7 3,not-allowed !important}
 }
 @media (max-width:620px){
   .delivered-card{flex-direction:column;align-items:flex-start;gap:8px}
@@ -993,9 +995,6 @@ html[data-theme="dark"] .story-bubble{color:#dbe7ff}
 html[data-theme="dark"] .story-ring img,html[data-theme="dark"] .story-ring video{border-color:var(--paper);background:var(--surface)}
 html[data-theme="dark"] .comments{border-top-color:rgba(138,184,255,.25)}
 html[data-theme="dark"] .comment-form input,html[data-theme="dark"] .comment-form textarea{background:var(--surface2);color:var(--ink);border-color:rgba(138,184,255,.45)}
-html[data-theme="dark"] .custom-cursor-dot{background:#8ab8ff}
-html[data-theme="dark"] .custom-cursor-ring{border-color:rgba(138,184,255,.85)}
-html[data-theme="dark"] .custom-cursor-ring.hot{background:rgba(138,184,255,.14);border-color:#8ab8ff}
 @media (prefers-reduced-motion:reduce){
   .story-viewer{animation:none}
   .story-progress span.current::after{animation:none;transform:scaleX(1)}
