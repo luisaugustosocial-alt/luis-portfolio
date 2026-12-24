@@ -11,6 +11,8 @@ export default function VideoPlayer({ src, poster, autoPlay = false, onEnded }) 
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [showBar, setShowBar] = useState(true);
+  const [isFs, setIsFs] = useState(false);
+  const [liked, setLiked] = useState(false);
   const hideTimer = useRef(null);
 
   const fmt = (s) => {
@@ -24,6 +26,11 @@ export default function VideoPlayer({ src, poster, autoPlay = false, onEnded }) 
     hideTimer.current = setTimeout(() => setShowBar(false), 2600);
   };
   useEffect(() => () => clearTimeout(hideTimer.current), []);
+  useEffect(() => {
+    const onFs = () => setIsFs(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFs);
+    return () => document.removeEventListener('fullscreenchange', onFs);
+  }, []);
   useEffect(() => { if (autoPlay) videoRef.current?.play().catch(() => {}); }, [autoPlay, src]);
 
   const toggle = () => {
@@ -58,6 +65,23 @@ export default function VideoPlayer({ src, poster, autoPlay = false, onEnded }) 
         <button type="button" className="vp-play" onClick={toggle} aria-label="Play">
           <svg viewBox="0 0 24 24" width="44" height="44" fill="currentColor"><path d="M8 5.5v13l11-6.5z" /></svg>
         </button>
+      )}
+      {isFs && (
+        <div className="vp-side">
+          <button type="button" className={liked ? 'vp-side-btn liked' : 'vp-side-btn'} aria-label="Curtir" onClick={() => setLiked(!liked)}>
+            <svg viewBox="0 0 24 24" width="34" height="34" fill={liked ? '#ff2e63' : 'currentColor'}><path d="M12 21s-7.5-4.9-10-9.3C.4 8.6 2.3 5 5.7 5c2 0 3.4 1.1 4.3 2.4h4C15 6.1 16.4 5 18.4 5c3.4 0 5.3 3.6 3.6 6.7C19.5 16.1 12 21 12 21z" transform="scale(.92) translate(1,0)"/></svg>
+          </button>
+          <button type="button" className="vp-side-btn" aria-label="Compartilhar"
+            onClick={() => { if (navigator.share) navigator.share({ url: window.location.href }).catch(() => {}); else navigator.clipboard?.writeText(window.location.href); }}>
+            <svg viewBox="0 0 24 24" width="32" height="32" fill="currentColor"><path d="M21 3 10.2 13.8 8.8 12.4 18.2 3H13V1h9v9h-2V4.8L10.6 14.2 12 15.6 21 6.6V3zM5 5h6v2H7v10h10v-4h2v6H5V5z" transform="translate(-1,1)"/></svg>
+          </button>
+          <button type="button" className="vp-side-btn" aria-label={muted ? 'Ativar som' : 'Silenciar'}
+            onClick={() => { const v = videoRef.current; if (v) { v.muted = !v.muted; setMuted(v.muted); } }}>
+            {muted
+              ? <svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9H4zm13.5 3 3-3-1.4-1.4-3 3-3-3L11.7 9l3 3-3 3 1.4 1.4 3-3 3 3 1.4-1.4-3-3z" /></svg>
+              : <svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9H4zm13.5 3a3.5 3.5 0 0 0-2-3.15v6.3a3.5 3.5 0 0 0 2-3.15zm-2-7.6v2.1a5.5 5.5 0 0 1 0 11v2.1a7.5 7.5 0 0 0 0-15.2z" /></svg>}
+          </button>
+        </div>
       )}
       <div className={`vp-bar ${showBar || !playing ? 'show' : ''}`}>
         <button type="button" className="vp-btn" onClick={toggle} aria-label={playing ? 'Pausar' : 'Play'}>
