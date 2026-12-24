@@ -1042,3 +1042,6 @@ html[data-theme="dark"] .comment-form input,html[data-theme="dark"] .comment-for
   .projects-arrows button{width:48px;height:48px;border-radius:50%;border:2.5px solid var(--blue);background:#fff;color:var(--blue);font-size:30px;line-height:1;cursor:pointer;box-shadow:0 5px 0 rgba(0,74,173,.3);transition:transform .18s,background .18s,color .18s}
   .projects-arrows button:hover{background:var(--blue);color:#fff;transform:translateY(-2px)}
 }
+
+/* VLibras sempre claro, mesmo no tema escuro */
+[vw], [vw-plugin-wrapper], [vw-access-button]{color-scheme:light!important;filter:none!important}
