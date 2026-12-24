@@ -27,11 +27,7 @@ export default function VideoPlayer({ src, poster, autoPlay = false, onEnded }) 
     hideTimer.current = setTimeout(() => setShowBar(false), 2600);
   };
   useEffect(() => () => clearTimeout(hideTimer.current), []);
-  useEffect(() => {
-    const onFs = () => setIsFs(Boolean(document.fullscreenElement));
-    document.addEventListener('fullscreenchange', onFs);
-    return () => document.removeEventListener('fullscreenchange', onFs);
-  }, []);
+  
   useEffect(() => { if (autoPlay) videoRef.current?.play().catch(() => {}); }, [autoPlay, src]);
 
   const toggle = () => {
@@ -53,16 +49,22 @@ export default function VideoPlayer({ src, poster, autoPlay = false, onEnded }) 
     const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
     v.currentTime = ratio * duration; setTime(v.currentTime); poke();
   };
+  // Tela cheia própria estilo reel (overlay em tela inteira).
+  // Não usa o player nativo do iPhone, que trocava o visual todo.
   const fullscreen = () => {
-    const el = wrapRef.current; if (!el) return;
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
-    else if (videoRef.current?.webkitEnterFullscreen) videoRef.current.webkitEnterFullscreen();
+    setIsFs((cur) => !cur);
+    poke();
   };
+  useEffect(() => {
+    document.body.style.overflow = isFs ? 'hidden' : '';
+    const onKey = (e) => { if (e.key === 'Escape') setIsFs(false); };
+    window.addEventListener('keydown', onKey);
+    return () => { document.body.style.overflow = ''; window.removeEventListener('keydown', onKey); };
+  }, [isFs]);
   const pct = duration ? (time / duration) * 100 : 0;
 
   return (
-    <div ref={wrapRef} className="vp" onMouseMove={poke} onTouchStart={poke}>
+    <div ref={wrapRef} className={isFs ? 'vp vp-fs' : 'vp'} onMouseMove={poke} onTouchStart={poke}>
       <video ref={videoRef} src={src} poster={poster || undefined} playsInline preload="auto"
         onClick={onVideoTap}
         onPlay={() => { setPlaying(true); poke(); }}
@@ -73,6 +75,11 @@ export default function VideoPlayer({ src, poster, autoPlay = false, onEnded }) 
       {!playing && (
         <button type="button" className="vp-play" onClick={toggle} aria-label="Play">
           <svg viewBox="0 0 24 24" width="44" height="44" fill="currentColor"><path d="M8 5.5v13l11-6.5z" /></svg>
+        </button>
+      )}
+      {isFs && (
+        <button type="button" className="vp-close" aria-label="Fechar tela cheia" onClick={() => setIsFs(false)}>
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7 4.3 4.3l6.3 6.3 6.3-6.3z" transform="translate(1.4,0)"/></svg>
         </button>
       )}
       {isFs && (

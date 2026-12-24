@@ -1020,3 +1020,7 @@ html[data-theme="dark"] .comment-form input,html[data-theme="dark"] .comment-for
   .project .project-info{order:-1}
   .project .project-photo-wrap{order:0}
 }
+
+.vp-fs{position:fixed;inset:0;z-index:9999;background:#000;display:flex;align-items:center;justify-content:center}
+.feed-post-img .vp-fs video,.story-card .vp-fs video,.vp-fs video{width:100%;height:100%;aspect-ratio:auto;max-height:none;object-fit:contain}
+.vp-close{position:absolute;top:18px;left:16px;z-index:6;width:46px;height:46px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
