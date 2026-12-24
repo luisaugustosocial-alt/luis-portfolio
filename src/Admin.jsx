@@ -71,6 +71,7 @@ export default function Admin() {
   const [dirty, setDirty] = useState(false);
   const [crop, setCrop] = useState(null); // {file, aspect, title, onDone} cortador de foto
   const [uploading, setUploading] = useState(false); // enviando imagem pro ImageKit
+  const [uploadPct, setUploadPct] = useState(null); // % do upload de vídeo
   const [roleState, setRoleState] = useState('checking'); // checking | admin | denied | error
   const [cooldown, setCooldown] = useState(0); // segundos restantes após falhas de login
 
@@ -213,7 +214,7 @@ export default function Admin() {
       setError('Esse vídeo não serve: usa MP4, WebM ou MOV de até 400 MB.');
       return null;
     }
-    setBusy(true); setUploading(true); setError('');
+    setBusy(true); setUploading(true); setUploadPct(0); setError('');
     setNotice('Enviando o vídeo… espera um pouquinho.');
     try {
       const token = await user.getIdToken();
@@ -223,12 +224,13 @@ export default function Admin() {
         handleUploadUrl: '/api/blob-upload',
         clientPayload: token,
         multipart: file.size > 20 * 1024 * 1024,
+        onUploadProgress: ({ percentage }) => setUploadPct(Math.round(percentage)),
       });
       if (onDone) onDone(blob.url);
       setNotice('Vídeo enviado e aplicado ✓ Confira na prévia e salve para publicar.');
-      setBusy(false); setUploading(false);
+      setBusy(false); setUploading(false); setUploadPct(null);
       return blob.url;
-    } catch (err) { setNotice(''); setError(`O vídeo não subiu: ${err?.message || 'erro desconhecido'}. Tenta de novo ou cole a URL do vídeo.`); }
+    } catch (err) { setUploadPct(null); setNotice(''); setError(`O vídeo não subiu: ${err?.message || 'erro desconhecido'}. Tenta de novo ou cole a URL do vídeo.`); }
     setBusy(false); setUploading(false);
     return null;
   };
@@ -244,7 +246,14 @@ export default function Admin() {
       onConfirm={(cropped) => { const done = crop.onDone; setCrop(null); done(cropped); }} />
   );
   const uploadToast = uploading && (
-    <div className="upload-toast" role="status">Enviando a imagem…</div>
+    <div className="upload-toast" role="status">
+      {uploadPct === null ? 'Enviando a imagem…' : `Enviando o vídeo… ${uploadPct}%`}
+      {uploadPct !== null && (
+        <span style={{ display: 'block', height: 8, borderRadius: 999, background: '#ffffff44', marginTop: 8, overflow: 'hidden' }}>
+          <span style={{ display: 'block', height: '100%', width: `${uploadPct}%`, background: '#fff', borderRadius: 999, transition: 'width .3s' }} />
+        </span>
+      )}
+    </div>
   );
 
   const saveProject = async (e) => {
