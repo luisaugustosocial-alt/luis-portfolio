@@ -55,6 +55,8 @@ export default function Admin() {
   const [notice, setNotice] = useState('');
   const [view, setView] = useState('visual'); // 'visual' (editor clicando no site) | 'classic'
   const [projectModal, setProjectModal] = useState(false);
+  const [projectFeeds, setProjectFeeds] = useState({}); // feed de cada projeto: {idDoProjeto: [{id, image, caption:{pt,...}}]}
+  const [feedModalId, setFeedModalId] = useState(null);
   const [heroImages, setHeroImages] = useState(['', '', '']); // URLs das 3 fotos do hero ('' = foto padrão)
   const [skills, setSkills] = useState(() => [1, 2, 3].map((n) => ({ id: `skill${n}`, title: T.pt[`skill${n}Title`], text: T.pt[`skill${n}Text`] })));
   const [experiences, setExperiences] = useState(() => [1, 2].map((n) => ({ id: `exp${n}`, title: T.pt[`exp${n}Title`], period: T.pt[`exp${n}Period`], text: T.pt[`exp${n}Text`] })));
@@ -96,6 +98,7 @@ export default function Admin() {
       if (Array.isArray(data.experiences) && data.experiences.length) setExperiences(data.experiences.map((x) => ({ id: x.id, title: x.title?.pt || '', period: x.period?.pt || '', text: x.text?.pt || '' })));
       if (data.siteImages) setSiteImages({ about: data.siteImages.about || '', education: data.siteImages.education || '' });
       if (Array.isArray(data.apps) && data.apps.length) setAppsText(data.apps.join(', '));
+      if (data.projectFeeds && typeof data.projectFeeds === 'object') setProjectFeeds(data.projectFeeds);
       if (Array.isArray(data.services) && data.services.length) {
         setServices(data.services.map((sv) => ({ id: sv.id, price: sv.price, name: sv.name?.pt || '', description: sv.description?.pt || '' })));
       }
@@ -283,6 +286,10 @@ export default function Admin() {
     ['estimateSearchCurrency', 'Converter — buscar moeda'], ['estimateNoCurrency', 'Converter — nenhuma moeda'],
     ['estimatePhonePlaceholder', 'Estimativa — exemplo de telefone'], ['estimateError', 'Estimativa — mensagem de erro'],
     ['estimateValueLabel', 'Estimativa — rótulo do valor (editor)'],
+    ['feedView', 'Feed do projeto — botão ver feed'], ['feedBack', 'Feed do projeto — voltar pro site'],
+    ['feedShare', 'Feed do projeto — compartilhar'], ['feedCopied', 'Feed do projeto — link copiado'],
+    ['feedLike', 'Feed do projeto — curtir'], ['feedPosts', 'Feed do projeto — publicações'],
+    ['feedEmpty', 'Feed do projeto — vazio'], 
   ];
 
   const saveTexts = async (e) => {
@@ -350,8 +357,24 @@ export default function Admin() {
         const dt = defExp(ex.id, 'title'); const dp = defExp(ex.id, 'period'); const dx = defExp(ex.id, 'text');
         expsOut.push({ id: ex.id, title: await trField(ex.title, dt.pt, dt.all), period: await trField(ex.period, dp.pt, dp.all), text: await trField(ex.text, dx.pt, dx.all) });
       }
+      // Feed de cada projeto: legenda em PT traduzida automaticamente;
+      // legenda que não mudou reaproveita a tradução já salva.
+      const projectFeedsOut = {};
+      for (const [pid, posts] of Object.entries(projectFeeds || {})) {
+        const clean = (Array.isArray(posts) ? posts : []).filter((post) => post && post.image);
+        if (!clean.length) continue;
+        projectFeedsOut[pid] = [];
+        for (const post of clean.slice(0, 60)) {
+          const pt = (post.caption?.pt || '').trim().slice(0, 1000);
+          let caption;
+          if (!pt) caption = { pt: '', en: '', es: '', fr: '', zh: '', sw: '' };
+          else if (post.caption?.en) caption = { ...post.caption, pt };
+          else { const r = await translateAll(pt); if (!r.allOk) allOk = false; caption = r.out; }
+          projectFeedsOut[pid].push({ id: String(post.id || `post-${Date.now()}`), image: String(post.image).slice(0, 2048), caption });
+        }
+      }
       const apps = appsText.split(',').map((a) => a.trim()).filter(Boolean);
-      const savedTexts = { ...byLang, apps, services: servicesOut, combos: combosOut, heroImages, siteImages, skills: skillsOut, experiences: expsOut };
+      const savedTexts = { ...byLang, apps, services: servicesOut, combos: combosOut, heroImages, siteImages, skills: skillsOut, experiences: expsOut, projectFeeds: projectFeedsOut };
       await setDoc(doc(db, 'settings', 'texts'), savedTexts, { merge: true });
       writeContentCache({ texts: savedTexts });
       setDirty(false);
@@ -450,6 +473,7 @@ export default function Admin() {
     },
     onEditProject: (pr) => { setForm({ ...emptyProject(), ...pr }); setEditingId(pr.id); setProjectModal(true); },
     onDeleteProject: removeProject,
+    onEditFeed: (pr) => setFeedModalId(pr.id),
     onSeedDefaults: seedDefaults,
   };
 
@@ -500,6 +524,63 @@ export default function Admin() {
         <button type="button" className="btn ghost" onClick={() => { setProjectModal(false); setForm(emptyProject()); setEditingId(null); }}>Cancelar</button>
       </div>
     </form>
+  );
+
+  const feedProject = feedModalId ? projects.find((pr) => pr.id === feedModalId) : null;
+  const feedPostsEdit = feedModalId && Array.isArray(projectFeeds[feedModalId]) ? projectFeeds[feedModalId] : [];
+  const setFeedPosts = (posts) => { setProjectFeeds((cur) => ({ ...cur, [feedModalId]: posts })); markDirty(); };
+  const feedModal = feedProject && (
+    <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="Editar feed do projeto"
+      onClick={(e) => { if (e.target === e.currentTarget) setFeedModalId(null); }}>
+      <div className="modal-card feed-edit-card">
+        <div className="modal-head">
+          <h2>Feed — {feedProject.title?.pt || 'projeto'}</h2>
+          <button type="button" className="modal-close" aria-label="Fechar" onClick={() => setFeedModalId(null)}>×</button>
+        </div>
+        <p className="admin-hint">Adicione as fotos e legendas que aparecem no feed deste projeto, estilo Instagram. Escreva a legenda só em português — a tradução é automática ao salvar. Depois de mexer aqui, toque em salvar para publicar.</p>
+        {feedPostsEdit.length === 0 && <p className="admin-hint">Nenhuma publicação ainda — no site, o feed mostra a foto de capa do projeto até você adicionar a primeira.</p>}
+        {feedPostsEdit.map((post, i) => (
+          <fieldset key={post.id} className="feed-edit-post">
+            <legend>Publicação {i + 1}</legend>
+            {post.image && <img className="admin-preview feed-edit-preview" src={post.image} alt="Prévia da publicação" />}
+            <label>Foto da publicação
+              <span className="file-picker">
+                <span>{post.image ? 'Trocar imagem' : 'Escolher imagem'}</span>
+                <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" onChange={(e) => {
+                  const file = e.target.files[0]; e.target.value = '';
+                  startCrop(file, 1, 'foto do feed', async (cropped) => {
+                    const url = await uploadImage(cropped, () => {});
+                    if (url) setFeedPosts(feedPostsEdit.map((x) => (x.id === post.id ? { ...x, image: url } : x)));
+                  });
+                }} />
+              </span>
+            </label>
+            <label>Ou URL da imagem
+              <input type="url" maxLength={2048} value={post.image || ''} placeholder="https://…"
+                onChange={(e) => setFeedPosts(feedPostsEdit.map((x) => (x.id === post.id ? { ...x, image: e.target.value } : x)))} />
+            </label>
+            <label>Legenda
+              <textarea rows={3} maxLength={1000} value={post.caption?.pt || ''} placeholder="Escreva a legenda da publicação…"
+                onChange={(e) => setFeedPosts(feedPostsEdit.map((x) => (x.id === post.id ? { ...x, caption: { pt: e.target.value } } : x)))} />
+            </label>
+            <div className="admin-actions">
+              <button type="button" className="editor-tool-btn" disabled={i === 0}
+                onClick={() => { const next = [...feedPostsEdit]; [next[i - 1], next[i]] = [next[i], next[i - 1]]; setFeedPosts(next); }}>↑ Subir</button>
+              <button type="button" className="editor-tool-btn" disabled={i === feedPostsEdit.length - 1}
+                onClick={() => { const next = [...feedPostsEdit]; [next[i + 1], next[i]] = [next[i], next[i + 1]]; setFeedPosts(next); }}>↓ Descer</button>
+              <button type="button" className="editor-tool-btn danger"
+                onClick={() => { if (window.confirm('Excluir esta publicação do feed?')) setFeedPosts(feedPostsEdit.filter((x) => x.id !== post.id)); }}>Excluir publicação</button>
+            </div>
+          </fieldset>
+        ))}
+        <div className="admin-actions">
+          <button type="button" className="btn" onClick={() => setFeedPosts([...feedPostsEdit, { id: `post-${Date.now()}`, image: '', caption: { pt: '' } }])}>
+            + Adicionar publicação
+          </button>
+          <button type="button" className="btn ghost" onClick={() => { setFeedModalId(null); setNotice('Feed mexido na prévia ✓ Toque em salvar para publicar no site.'); }}>Pronto</button>
+        </div>
+      </div>
+    </div>
   );
 
   if (!firebaseReady) {
@@ -579,6 +660,7 @@ export default function Admin() {
           </div>
         )}
         <App editor={editorHandlers} />
+        {feedModal}
         {cropper}
         {uploadToast}
         {heroModal !== null && (
@@ -665,6 +747,7 @@ export default function Admin() {
               {p.image && <img src={p.image} alt="" />}
               <span><b>{p.title?.pt || '(sem título)'}</b><small>{p.category?.pt} · ordem {p.order}</small></span>
               <button type="button" onClick={() => { setForm({ ...emptyProject(), ...p }); setEditingId(p.id); window.scrollTo(0, document.body.scrollHeight); }}>Editar</button>
+              <button type="button" onClick={() => setFeedModalId(p.id)}>Editar feed</button>
               <button type="button" onClick={() => removeProject(p)}>Excluir</button>
             </li>
           ))}
@@ -722,6 +805,7 @@ export default function Admin() {
           <button className="btn" disabled={busy}>{busy ? 'Salvando e traduzindo…' : 'Salvar textos e valores'}</button>
         </form>
       </section>
+      {feedModal}
       {cropper}
       {uploadToast}
     </div>

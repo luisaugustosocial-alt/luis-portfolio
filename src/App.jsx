@@ -100,6 +100,35 @@ function useFxRates(active) {
 // Todas as moedas do mundo, com nome no idioma atual (busca por nome/código).
 const FX_POPULAR = ['USD', 'EUR', 'GBP', 'MXN', 'ARS', 'CNY', 'JPY', 'KES', 'CAD', 'AUD', 'CHF', 'COP'];
 const normalizeText = (s) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+// Link direto de cada projeto: /projeto/<nome-do-projeto>
+export const slugify = (text) => normalizeText(text).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'projeto';
+export function projectSlug(project, list = []) {
+  const base = slugify(project?.title?.pt || project?.id || 'projeto');
+  const dup = list.filter((x) => slugify(x?.title?.pt || x?.id || '') === base);
+  return dup.length > 1 ? `${base}-${project.order || ''}`.replace(/-$/, '') : base;
+}
+const slugFromPath = () => {
+  const m = window.location.pathname.match(/^\/projeto\/([^/]+)\/?$/);
+  return m ? decodeURIComponent(m[1]) : null;
+};
+function HeartIcon({ filled }) {
+  return (
+    <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"
+      fill={filled ? '#e0245e' : 'none'} stroke={filled ? '#e0245e' : 'currentColor'}
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+    </svg>
+  );
+}
+function ShareIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="25" height="25" aria-hidden="true" fill="none"
+      stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+      <polyline points="16 6 12 2 8 6" /><line x1="12" y1="2" x2="12" y2="15" />
+    </svg>
+  );
+}
 function currencyList(lang) {
   let codes = [];
   try { codes = Intl.supportedValuesOf('currency'); } catch { codes = Object.keys(FX_LAST_KNOWN); }
@@ -241,6 +270,12 @@ export default function App({ editor = null }) {
   const [estNotes, setEstNotes] = useState('');
   const [estError, setEstError] = useState('');
   const [comboIndex, setComboIndex] = useState(0);
+  // Feed do projeto aberto (link direto /projeto/<nome>). A curtida é só
+  // interativa: fica na memória da página e some ao atualizar — nada é salvo.
+  const [feedSlug, setFeedSlug] = useState(() => (editing ? null : slugFromPath()));
+  const [openPostId, setOpenPostId] = useState(null);
+  const [likedPosts, setLikedPosts] = useState(() => new Set());
+  const [shareMsg, setShareMsg] = useState('');
   const combosRef = useRef(null);
   const comboDrag = useRef(null);
   const [fxChoice, setFxChoice] = useState(() => localStorage.getItem('luis-portfolio-currency') || '');
@@ -291,6 +326,19 @@ export default function App({ editor = null }) {
     };
   }, []);
 
+
+  useEffect(() => {
+    if (editing) return undefined;
+    const onPop = () => { setFeedSlug(slugFromPath()); setOpenPostId(null); };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [editing]);
+  useEffect(() => {
+    if (!feedSlug) return undefined;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = prev; };
+  }, [feedSlug]);
 
   useEffect(() => {
     localStorage.setItem('luis-portfolio-lang', lang);
@@ -580,6 +628,46 @@ export default function App({ editor = null }) {
   const apps = editing ? editor.apps : (Array.isArray(texts.apps) && texts.apps.length ? texts.apps : APPS);
   const shownProjects = editing ? (editor.projects.length ? editor.projects : DEFAULT_PROJECTS) : projects;
   const realProjects = !editing || editor.projects.length > 0;
+  const feedProject = !editing && feedSlug
+    ? shownProjects.find((p) => projectSlug(p, shownProjects) === feedSlug || p.id === feedSlug)
+    : null;
+  const feedPostsRaw = feedProject && Array.isArray(texts.projectFeeds?.[feedProject.id])
+    ? texts.projectFeeds[feedProject.id].filter((post) => post && post.image)
+    : [];
+  const feedPosts = feedProject
+    ? (feedPostsRaw.length ? feedPostsRaw : [{ id: 'capa', image: feedProject.image, caption: feedProject.description }])
+    : [];
+  const openPost = feedPosts.find((post) => post.id === openPostId) || null;
+  const openFeed = (p) => {
+    if (editing) return;
+    const slug = projectSlug(p, shownProjects);
+    setFeedSlug(slug); setOpenPostId(null); setShareMsg('');
+    window.history.pushState({}, '', `/projeto/${slug}`);
+  };
+  const closeFeed = () => {
+    setFeedSlug(null); setOpenPostId(null);
+    window.history.pushState({}, '', '/');
+  };
+  const toggleLike = (postId) => setLikedPosts((cur) => {
+    const next = new Set(cur);
+    if (next.has(postId)) next.delete(postId); else next.add(postId);
+    return next;
+  });
+  const shareProject = async (p) => {
+    const url = `${window.location.origin}/projeto/${projectSlug(p, shownProjects)}`;
+    const title = pick(p.title);
+    try {
+      if (navigator.share) { await navigator.share({ title, url }); return; }
+      throw new Error('sem compartilhamento nativo');
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+      try {
+        await navigator.clipboard.writeText(url);
+        setShareMsg(t.feedCopied || T.pt.feedCopied);
+        setTimeout(() => setShareMsg(''), 2600);
+      } catch { window.prompt(url, url); }
+    }
+  };
   const estChosen = services.filter((sv) => estSelected.includes(sv.id));
   const estTotal = estChosen.reduce((sum, sv) => sum + sv.price, 0);
   const toggleService = (id) => setEstSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
@@ -699,7 +787,11 @@ export default function App({ editor = null }) {
           <div className="projects">
             {shownProjects.map((p, i) => (
               <article key={p.id} className={`project reveal ${i % 2 ? 'flip' : ''}`}>
-                <figure className="polaroid big">
+                <figure className={`polaroid big ${editing ? '' : 'project-open'}`}
+                  onClick={editing ? undefined : () => openFeed(p)}
+                  role={editing ? undefined : 'button'} tabIndex={editing ? undefined : 0}
+                  aria-label={editing ? undefined : `${t.feedView || T.pt.feedView}: ${pick(p.title)}`}
+                  onKeyDown={editing ? undefined : (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openFeed(p); } }}>
                   <Photo src={p.image} alt={pick(p.title)} ready={contentReady} loading="lazy" />
                   <figcaption><Editable value={t.projectLabel} onCommit={onText('projectLabel')} /> {String(i + 1).padStart(2, '0')}</figcaption>
                 </figure>
@@ -707,9 +799,15 @@ export default function App({ editor = null }) {
                   <Editable as="span" className="chip" value={pick(p.category)} onCommit={editing && realProjects ? (v) => editor.onProjectField(p.id, 'category', v) : undefined} />
                   <Editable as="h3" value={pick(p.title)} onCommit={editing && realProjects ? (v) => editor.onProjectField(p.id, 'title', v) : undefined} />
                   <Editable as="p" multiline value={pick(p.description)} onCommit={editing && realProjects ? (v) => editor.onProjectField(p.id, 'description', v) : undefined} />
+                  {!editing && (
+                    <button type="button" className="btn project-feed-btn" onClick={() => openFeed(p)}>
+                      {t.feedView || T.pt.feedView} →
+                    </button>
+                  )}
                   {editing && realProjects && (
                     <div className="edit-card-actions">
                       <button type="button" onClick={() => editor.onEditProject(p)}>Editar no pop-up</button>
+                      <button type="button" onClick={() => editor.onEditFeed(p)}>Editar feed</button>
                       <label className="edit-file-btn">Trocar imagem
                         <input type="file" accept="image/*" onChange={(e) => { editor.onProjectImage(p, e.target.files[0]); e.target.value = ''; }} />
                       </label>
@@ -974,6 +1072,86 @@ export default function App({ editor = null }) {
           <Editable as="p" className="contact-line reveal" value={t.contactLine} onCommit={onText('contactLine')} />
         </section>
       </main>
+
+      {feedSlug && !editing && (
+        <div className="feed-page" role="dialog" aria-modal="true"
+          aria-label={feedProject ? pick(feedProject.title) : t.feedView}>
+          <div className="feed-topbar">
+            <button type="button" className="feed-back" onClick={closeFeed}>← {t.feedBack || T.pt.feedBack}</button>
+            <span className="feed-brand">{t.brandTop} {t.brandBottom}</span>
+            {feedProject && (
+              <button type="button" className="feed-share-top" onClick={() => shareProject(feedProject)}
+                aria-label={t.feedShare || T.pt.feedShare} title={t.feedShare || T.pt.feedShare}>
+                <ShareIcon />
+              </button>
+            )}
+          </div>
+          {shareMsg && <p className="feed-copied" role="status">{shareMsg}</p>}
+          {!feedProject ? (
+            <div className="feed-notfound">
+              <p>{contentReady ? (t.feedEmpty || T.pt.feedEmpty) : '…'}</p>
+              <button type="button" className="btn" onClick={closeFeed}>{t.feedBack || T.pt.feedBack}</button>
+            </div>
+          ) : (
+            <div className="feed-wrap">
+              <header className="feed-head">
+                <span className="feed-avatar"><Photo src={feedProject.image} alt="" ready={contentReady} /></span>
+                <div className="feed-head-info">
+                  <h2>{pick(feedProject.title)}</h2>
+                  <span className="chip">{pick(feedProject.category)}</span>
+                  <p className="feed-count"><b>{feedPosts.length}</b> {t.feedPosts || T.pt.feedPosts}</p>
+                </div>
+              </header>
+              <p className="feed-desc">{pick(feedProject.description)}</p>
+              <div className="feed-actions">
+                <button type="button" className="btn" onClick={() => shareProject(feedProject)}>
+                  <ShareIcon /> {t.feedShare || T.pt.feedShare}
+                </button>
+                <button type="button" className="btn ghost" onClick={closeFeed}>{t.feedBack || T.pt.feedBack}</button>
+              </div>
+              <div className="feed-grid">
+                {feedPosts.map((post) => (
+                  <button type="button" key={post.id} className="feed-cell" onClick={() => setOpenPostId(post.id)}
+                    aria-label={pick(post.caption) || pick(feedProject.title)}>
+                    <img src={post.image} alt={pick(post.caption) || ''} loading="lazy" draggable={false} />
+                    {likedPosts.has(post.id) && <span className="feed-cell-heart"><HeartIcon filled /></span>}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {feedProject && openPost && (
+            <div className="feed-post-overlay" role="dialog" aria-modal="true"
+              onClick={(e) => { if (e.target === e.currentTarget) setOpenPostId(null); }}>
+              <article className="feed-post">
+                <header className="feed-post-head">
+                  <span className="feed-avatar small"><Photo src={feedProject.image} alt="" ready={contentReady} /></span>
+                  <b>{pick(feedProject.title)}</b>
+                  <button type="button" className="modal-close" aria-label="×" onClick={() => setOpenPostId(null)}>×</button>
+                </header>
+                <div className="feed-post-img" onDoubleClick={() => toggleLike(openPost.id)}>
+                  <img src={openPost.image} alt={pick(openPost.caption) || ''} draggable={false} />
+                </div>
+                <div className="feed-post-actions">
+                  <button type="button" className={`feed-like ${likedPosts.has(openPost.id) ? 'liked' : ''}`}
+                    onClick={() => toggleLike(openPost.id)} aria-pressed={likedPosts.has(openPost.id)}
+                    aria-label={t.feedLike || T.pt.feedLike} title={t.feedLike || T.pt.feedLike}>
+                    <HeartIcon filled={likedPosts.has(openPost.id)} />
+                  </button>
+                  <button type="button" className="feed-share" onClick={() => shareProject(feedProject)}
+                    aria-label={t.feedShare || T.pt.feedShare} title={t.feedShare || T.pt.feedShare}>
+                    <ShareIcon />
+                  </button>
+                  {shareMsg && <span className="feed-copied inline" role="status">{shareMsg}</span>}
+                </div>
+                {pick(openPost.caption) && (
+                  <p className="feed-caption"><b>{pick(feedProject.title)}</b> {pick(openPost.caption)}</p>
+                )}
+              </article>
+            </div>
+          )}
+        </div>
+      )}
 
       <footer className="footer">
         <Editable value={t.footerBrand} onCommit={onText('footerBrand')} />
