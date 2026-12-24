@@ -1035,3 +1035,10 @@ html[data-theme="dark"] .comment-form input,html[data-theme="dark"] .comment-for
 
 .projects-hint{text-align:center;font-weight:800;color:var(--blue);letter-spacing:.06em;margin:0 0 6px;animation:hintSlide 1.8s ease-in-out infinite}
 @keyframes hintSlide{0%,100%{transform:translateX(-7px)}50%{transform:translateX(7px)}}
+
+.projects-arrows{display:none}
+@media (min-width:761px){
+  .projects-arrows{display:flex;justify-content:flex-end;gap:10px;max-width:1100px;margin:0 auto 4px}
+  .projects-arrows button{width:48px;height:48px;border-radius:50%;border:2.5px solid var(--blue);background:#fff;color:var(--blue);font-size:30px;line-height:1;cursor:pointer;box-shadow:0 5px 0 rgba(0,74,173,.3);transition:transform .18s,background .18s,color .18s}
+  .projects-arrows button:hover{background:var(--blue);color:#fff;transform:translateY(-2px)}
+}

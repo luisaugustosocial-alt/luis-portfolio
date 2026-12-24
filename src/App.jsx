@@ -964,6 +964,10 @@ export default function App({ editor = null }) {
             </div>
           )}
           <p className="projects-hint">← Arraste para o lado →</p>
+          <div className="projects-arrows">
+            <button type="button" aria-label="Projeto anterior" onClick={(e) => e.currentTarget.closest('#projetos').querySelector('.projects')?.scrollBy({ left: -560, behavior: 'smooth' })}>‹</button>
+            <button type="button" aria-label="Próximo projeto" onClick={(e) => e.currentTarget.closest('#projetos').querySelector('.projects')?.scrollBy({ left: 560, behavior: 'smooth' })}>›</button>
+          </div>
           <div className="projects">
             {shownProjects.filter((p) => {
               const q = projectSearch.trim().toLowerCase(); if (!q) return true;
