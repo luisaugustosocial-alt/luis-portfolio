@@ -14,6 +14,7 @@ export default function VideoPlayer({ src, poster, autoPlay = false, onEnded }) 
   const [isFs, setIsFs] = useState(false);
   const [liked, setLiked] = useState(false);
   const hideTimer = useRef(null);
+  const lastTap = useRef(0);
 
   const fmt = (s) => {
     if (!Number.isFinite(s)) return '0:00';
@@ -38,6 +39,14 @@ export default function VideoPlayer({ src, poster, autoPlay = false, onEnded }) 
     if (v.paused) v.play().catch(() => {}); else v.pause();
     poke();
   };
+  // Toque duplo no celular (dblclick não dispara direito no mobile):
+  // dois toques rápidos abrem a tela cheia estilo reel.
+  const onVideoTap = () => {
+    const now = Date.now();
+    if (now - lastTap.current < 350) { lastTap.current = 0; fullscreen(); return; }
+    lastTap.current = now;
+    toggle();
+  };
   const seek = (e) => {
     const v = videoRef.current; if (!v || !duration) return;
     const rect = e.currentTarget.getBoundingClientRect();
@@ -55,8 +64,7 @@ export default function VideoPlayer({ src, poster, autoPlay = false, onEnded }) 
   return (
     <div ref={wrapRef} className="vp" onMouseMove={poke} onTouchStart={poke}>
       <video ref={videoRef} src={src} poster={poster || undefined} playsInline preload="auto"
-        onClick={toggle}
-        onDoubleClick={(e) => { e.preventDefault(); fullscreen(); }}
+        onClick={onVideoTap}
         onPlay={() => { setPlaying(true); poke(); }}
         onPause={() => { setPlaying(false); setShowBar(true); }}
         onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
