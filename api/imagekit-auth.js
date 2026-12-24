@@ -79,7 +79,7 @@ export default async function handler(req, res) {
   }
 
   const token = crypto.randomBytes(24).toString('hex');
-  const expire = Math.floor(Date.now() / 1000) + 60 * 3;
+  const expire = Math.floor(Date.now() / 1000) + 60 * 55;
   const signature = crypto.createHmac('sha1', privateKey.trim()).update(token + expire).digest('hex');
   return res.status(200).json({ token, expire, signature, publicKey, urlEndpoint: urlEndpoint || '' });
 }
