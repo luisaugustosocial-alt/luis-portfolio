@@ -56,6 +56,7 @@ export default function VideoPlayer({ src, poster, autoPlay = false, onEnded }) 
     <div ref={wrapRef} className="vp" onMouseMove={poke} onTouchStart={poke}>
       <video ref={videoRef} src={src} poster={poster || undefined} playsInline preload="auto"
         onClick={toggle}
+        onDoubleClick={(e) => { e.preventDefault(); fullscreen(); }}
         onPlay={() => { setPlaying(true); poke(); }}
         onPause={() => { setPlaying(false); setShowBar(true); }}
         onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}

@@ -1332,7 +1332,7 @@ export default function App({ editor = null }) {
                     <span className="feed-avatar small"><Photo src={feedProject.image} alt="" ready={contentReady} /></span>
                     <b>{pick(feedProject.title)}</b>
                   </header>
-                  <div className="feed-post-img" onDoubleClick={() => toggleLike(post.id)}>
+                  <div className="feed-post-img" onDoubleClick={post.type === 'video' ? undefined : () => toggleLike(post.id)}>
                     {post.type === 'video' ? (
                       <VideoPlayer src={post.media} poster={post.image || undefined} />
                     ) : (

@@ -1014,3 +1014,5 @@ html[data-theme="dark"] .comment-form input,html[data-theme="dark"] .comment-for
 .vp-side{position:absolute;right:14px;bottom:96px;display:flex;flex-direction:column;gap:22px;z-index:5}
 .vp-side-btn{background:none;border:0;color:#fff;cursor:pointer;padding:4px;filter:drop-shadow(0 2px 8px rgba(0,0,0,.65));transition:transform .18s}
 .vp-side-btn:active{transform:scale(1.18)}
+
+.feed-post-img .vp video{aspect-ratio:9/16;object-fit:cover}
