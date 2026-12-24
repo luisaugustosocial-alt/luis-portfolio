@@ -273,7 +273,6 @@ export default function App({ editor = null }) {
   // Feed do projeto aberto (link direto /projeto/<nome>). A curtida é só
   // interativa: fica na memória da página e some ao atualizar — nada é salvo.
   const [feedSlug, setFeedSlug] = useState(() => (editing ? null : slugFromPath()));
-  const [openPostId, setOpenPostId] = useState(null);
   const [likedPosts, setLikedPosts] = useState(() => new Set());
   const [shareMsg, setShareMsg] = useState('');
   const combosRef = useRef(null);
@@ -329,7 +328,7 @@ export default function App({ editor = null }) {
 
   useEffect(() => {
     if (editing) return undefined;
-    const onPop = () => { setFeedSlug(slugFromPath()); setOpenPostId(null); };
+    const onPop = () => { setFeedSlug(slugFromPath()); };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, [editing]);
@@ -637,15 +636,14 @@ export default function App({ editor = null }) {
   const feedPosts = feedProject
     ? (feedPostsRaw.length ? feedPostsRaw : [{ id: 'capa', image: feedProject.image, caption: feedProject.description }])
     : [];
-  const openPost = feedPosts.find((post) => post.id === openPostId) || null;
   const openFeed = (p) => {
     if (editing) return;
     const slug = projectSlug(p, shownProjects);
-    setFeedSlug(slug); setOpenPostId(null); setShareMsg('');
+    setFeedSlug(slug); setShareMsg('');
     window.history.pushState({}, '', `/projeto/${slug}`);
   };
   const closeFeed = () => {
-    setFeedSlug(null); setOpenPostId(null);
+    setFeedSlug(null);
     window.history.pushState({}, '', '/');
   };
   const toggleLike = (postId) => setLikedPosts((cur) => {
@@ -787,6 +785,7 @@ export default function App({ editor = null }) {
           <div className="projects">
             {shownProjects.map((p, i) => (
               <article key={p.id} className={`project reveal ${i % 2 ? 'flip' : ''}`}>
+                <div className="project-photo-wrap">
                 <figure className={`polaroid big ${editing ? '' : 'project-open'}`}
                   onClick={editing ? undefined : () => openFeed(p)}
                   role={editing ? undefined : 'button'} tabIndex={editing ? undefined : 0}
@@ -795,15 +794,12 @@ export default function App({ editor = null }) {
                   <Photo src={p.image} alt={pick(p.title)} ready={contentReady} loading="lazy" />
                   <figcaption><Editable value={t.projectLabel} onCommit={onText('projectLabel')} /> {String(i + 1).padStart(2, '0')}</figcaption>
                 </figure>
+                {!editing && <button type="button" className="project-feed-hint" onClick={() => openFeed(p)}>{t.feedHint || T.pt.feedHint}</button>}
+                </div>
                 <div className="project-info">
                   <Editable as="span" className="chip" value={pick(p.category)} onCommit={editing && realProjects ? (v) => editor.onProjectField(p.id, 'category', v) : undefined} />
                   <Editable as="h3" value={pick(p.title)} onCommit={editing && realProjects ? (v) => editor.onProjectField(p.id, 'title', v) : undefined} />
                   <Editable as="p" multiline value={pick(p.description)} onCommit={editing && realProjects ? (v) => editor.onProjectField(p.id, 'description', v) : undefined} />
-                  {!editing && (
-                    <button type="button" className="btn project-feed-btn" onClick={() => openFeed(p)}>
-                      {t.feedView || T.pt.feedView} →
-                    </button>
-                  )}
                   {editing && realProjects && (
                     <div className="edit-card-actions">
                       <button type="button" onClick={() => editor.onEditProject(p)}>Editar no pop-up</button>
@@ -1093,61 +1089,32 @@ export default function App({ editor = null }) {
               <button type="button" className="btn" onClick={closeFeed}>{t.feedBack || T.pt.feedBack}</button>
             </div>
           ) : (
-            <div className="feed-wrap">
-              <header className="feed-head">
-                <span className="feed-avatar"><Photo src={feedProject.image} alt="" ready={contentReady} /></span>
-                <div className="feed-head-info">
-                  <h2>{pick(feedProject.title)}</h2>
-                  <span className="chip">{pick(feedProject.category)}</span>
-                  <p className="feed-count"><b>{feedPosts.length}</b> {t.feedPosts || T.pt.feedPosts}</p>
-                </div>
-              </header>
-              <p className="feed-desc">{pick(feedProject.description)}</p>
-              <div className="feed-actions">
-                <button type="button" className="btn" onClick={() => shareProject(feedProject)}>
-                  <ShareIcon /> {t.feedShare || T.pt.feedShare}
-                </button>
-                <button type="button" className="btn ghost" onClick={closeFeed}>{t.feedBack || T.pt.feedBack}</button>
-              </div>
-              <div className="feed-grid">
-                {feedPosts.map((post) => (
-                  <button type="button" key={post.id} className="feed-cell" onClick={() => setOpenPostId(post.id)}
-                    aria-label={pick(post.caption) || pick(feedProject.title)}>
+            <div className="feed-scroll">
+              {feedPosts.map((post) => (
+                <article className="feed-post" key={post.id}>
+                  <header className="feed-post-head">
+                    <span className="feed-avatar small"><Photo src={feedProject.image} alt="" ready={contentReady} /></span>
+                    <b>{pick(feedProject.title)}</b>
+                  </header>
+                  <div className="feed-post-img" onDoubleClick={() => toggleLike(post.id)}>
                     <img src={post.image} alt={pick(post.caption) || ''} loading="lazy" draggable={false} />
-                    {likedPosts.has(post.id) && <span className="feed-cell-heart"><HeartIcon filled /></span>}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          {feedProject && openPost && (
-            <div className="feed-post-overlay" role="dialog" aria-modal="true"
-              onClick={(e) => { if (e.target === e.currentTarget) setOpenPostId(null); }}>
-              <article className="feed-post">
-                <header className="feed-post-head">
-                  <span className="feed-avatar small"><Photo src={feedProject.image} alt="" ready={contentReady} /></span>
-                  <b>{pick(feedProject.title)}</b>
-                  <button type="button" className="modal-close" aria-label="×" onClick={() => setOpenPostId(null)}>×</button>
-                </header>
-                <div className="feed-post-img" onDoubleClick={() => toggleLike(openPost.id)}>
-                  <img src={openPost.image} alt={pick(openPost.caption) || ''} draggable={false} />
-                </div>
-                <div className="feed-post-actions">
-                  <button type="button" className={`feed-like ${likedPosts.has(openPost.id) ? 'liked' : ''}`}
-                    onClick={() => toggleLike(openPost.id)} aria-pressed={likedPosts.has(openPost.id)}
-                    aria-label={t.feedLike || T.pt.feedLike} title={t.feedLike || T.pt.feedLike}>
-                    <HeartIcon filled={likedPosts.has(openPost.id)} />
-                  </button>
-                  <button type="button" className="feed-share" onClick={() => shareProject(feedProject)}
-                    aria-label={t.feedShare || T.pt.feedShare} title={t.feedShare || T.pt.feedShare}>
-                    <ShareIcon />
-                  </button>
-                  {shareMsg && <span className="feed-copied inline" role="status">{shareMsg}</span>}
-                </div>
-                {pick(openPost.caption) && (
-                  <p className="feed-caption"><b>{pick(feedProject.title)}</b> {pick(openPost.caption)}</p>
-                )}
-              </article>
+                  </div>
+                  <div className="feed-post-actions">
+                    <button type="button" className={`feed-like ${likedPosts.has(post.id) ? 'liked' : ''}`}
+                      onClick={() => toggleLike(post.id)} aria-pressed={likedPosts.has(post.id)}
+                      aria-label={t.feedLike || T.pt.feedLike} title={t.feedLike || T.pt.feedLike}>
+                      <HeartIcon filled={likedPosts.has(post.id)} />
+                    </button>
+                    <button type="button" className="feed-share" onClick={() => shareProject(feedProject)}
+                      aria-label={t.feedShare || T.pt.feedShare} title={t.feedShare || T.pt.feedShare}>
+                      <ShareIcon />
+                    </button>
+                  </div>
+                  {pick(post.caption) && (
+                    <p className="feed-caption"><b>{pick(feedProject.title)}</b> {pick(post.caption)}</p>
+                  )}
+                </article>
+              ))}
             </div>
           )}
         </div>
