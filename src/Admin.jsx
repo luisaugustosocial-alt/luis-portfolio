@@ -217,21 +217,17 @@ export default function Admin() {
     setNotice('Enviando o vídeo… espera um pouquinho.');
     try {
       const token = await user.getIdToken();
-      const authRes = await fetch('/api/imagekit-auth', { headers: { Authorization: `Bearer ${token}` } });
-      if (!authRes.ok) throw new Error('auth');
-      const { signature, expire, token: ikToken, publicKey } = await authRes.json();
-      const body = new FormData();
-      body.append('file', file); body.append('fileName', file.name);
-      body.append('publicKey', publicKey); body.append('signature', signature);
-      body.append('expire', String(expire)); body.append('token', ikToken);
-      body.append('folder', '/luis-portfolio'); body.append('useUniqueFileName', 'true');
-      const up = await fetch('https://upload.imagekit.io/api/v1/files/upload', { method: 'POST', body });
-      const data = await up.json().catch(() => ({}));
-      if (!up.ok || !data.url) throw new Error(data.message || data.help || `Upload recusado (${up.status})`);
-      if (onDone) onDone(data.url);
+      const { upload } = await import('@vercel/blob/client');
+      const blob = await upload(`videos/${file.name}`, file, {
+        access: 'public',
+        handleUploadUrl: '/api/blob-upload',
+        clientPayload: token,
+        multipart: file.size > 20 * 1024 * 1024,
+      });
+      if (onDone) onDone(blob.url);
       setNotice('Vídeo enviado e aplicado ✓ Confira na prévia e salve para publicar.');
       setBusy(false); setUploading(false);
-      return data.url;
+      return blob.url;
     } catch (err) { setNotice(''); setError(`O vídeo não subiu: ${err?.message || 'erro desconhecido'}. Tenta de novo ou cole a URL do vídeo.`); }
     setBusy(false); setUploading(false);
     return null;
