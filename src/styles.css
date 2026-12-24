@@ -240,7 +240,7 @@ img.photo-in{animation:photo-in .4s ease both}
 @media (max-width:760px){
   .nav{display:none}
   .split,.split.flip{grid-template-columns:minmax(0,1fr)}
-  .split .polaroid{order:-1;max-width:300px}
+  .split .polaroid{max-width:300px}
   .project,.project.flip{flex-direction:column;align-items:stretch}
   .polaroid.big{flex:none;width:100%}
   .cards{grid-template-columns:minmax(0,1fr)}
